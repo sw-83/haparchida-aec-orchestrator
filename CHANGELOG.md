@@ -4,6 +4,12 @@ All notable changes to `haparchida-aec-orchestrator` are listed here. Versions f
 
 ## Unreleased
 
+### Added
+- Zenodo DOI `10.5281/zenodo.25223991` (all versions) in `CITATION.cff` and as a badge in the README. Version 0.1.0 has the DOI `10.5281/zenodo.25223992`.
+
+### Changed
+- README: the picture of the series analysis page links to its folder.
+
 ## 0.1.0 (2026-12-15)
 
 First public release.

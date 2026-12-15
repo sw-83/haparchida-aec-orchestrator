@@ -2,6 +2,8 @@
 
 Connects the haparchida AEC converters, so that what each one found in a project (CDE register, drawings, IFC model, reports, e-mails) becomes one project registry, and every disagreement becomes a question for you.
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25223991.svg)](https://doi.org/10.5281/zenodo.25223991)
+
 > **Status:** 0.1.0, the first public release (2026-12-15). An early version: it is tested with synthetic projects and open sample models, on macOS only, and not yet on real project data (see [what is and is not tested](docs/standards-and-testing.md)). Developed with AI assistance. Licensed under **Apache-2.0** (see [LICENSE](./LICENSE) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)).
 
 ---
@@ -118,7 +120,7 @@ How `haparchida-aec-orchestrator` relates to the others:
 
 #### Series Architecture & 6-Repository Static Analysis Snapshot
 
-![haparchida AEC Series — Architecture and 6-Repository Static Analysis Snapshot](docs_repository_visualisation/series_analysis_snapshot.png)
+[![haparchida AEC Series — Architecture and 6-Repository Static Analysis Snapshot](docs_repository_visualisation/series_analysis_snapshot.png)](https://github.com/sw-83/haparchida-aec-orchestrator/tree/main/docs_repository_visualisation)
 
 | Scope | Direct links |
 |---|---|
@@ -264,7 +266,7 @@ The referenced standards and the test data are listed in [THIRD_PARTY_NOTICES.md
 
 ## Citation, Security & Contributing
 
-- **Citation:** use GitHub's **Cite this repository** button (based on [`CITATION.cff`](CITATION.cff)).
+- **Citation:** use GitHub's **Cite this repository** button (based on [`CITATION.cff`](CITATION.cff)) or cite DOI [`10.5281/zenodo.25223991`](https://doi.org/10.5281/zenodo.25223991), which covers all versions.
 - **Security & privacy reporting:** see [`SECURITY.md`](SECURITY.md).
 - **Issues & contributions:** bug reports and pull requests are welcome through GitHub Issues. Please never attach confidential project files; use synthetic cards. Run `python3 -m unittest discover -s tests` before opening a pull request.
 
