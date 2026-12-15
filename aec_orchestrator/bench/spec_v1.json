@@ -1,0 +1,40 @@
+{
+  "schema": "haparchida.benchmark_spec/1",
+  "benchmark_id": "GLD01_EU",
+  "title": "European Multi-Building ISO 19650 Golden Benchmark (EN/DE/FR/NL)",
+  "fixed_generated_at": "2026-11-18T12:00:00Z",
+  "project_profile": {
+    "schema": "haparchida.project_profile/1",
+    "phase_template": "iso19650_gates",
+    "national_annex": "de_din_spec_91391",
+    "storey_numbering_convention": "european",
+    "ground_level_code": "00",
+    "vertical_datum": "dhhn2016",
+    "area_standard": "din_277"
+  },
+  "expected_links": [
+    {"container": "container:GLD01-ARC-B1-01-DR-A-0101", "filename": "GLD01-ARC-B1-01-DR-A-0101_C02.pdf"},
+    {"container": "container:GLD01-ARC-B1-ZZ-M3-A-0001", "filename": "GLD01-ARC-B1-ZZ-M3-A-0001_C01.ifc"},
+    {"container": "container:GLD01-MEP-B1-ZZ-M3-T-0001", "filename": "GLD01-MEP-B1-ZZ-M3-T-0001_C01.ifc"},
+    {"container": "container:GLD01-ARC-B2-00-DR-A-0201", "filename": "GLD01-ARC-B2-00-DR-A-0201_P01.pdf"}
+  ],
+  "injected_errors": [
+    {"id": "E1", "kind": "registry_conflict", "key": "revision", "description": "Drawing title block shows C01 while CDE register lists C02"},
+    {"id": "E2", "kind": "registry_conflict", "key": "status", "description": "Drawing shows shared while CDE register lists published"},
+    {"id": "E3", "kind": "registry_conflict", "key": "space.area_m2", "description": "Room 1.04 area differs between IFC (21.20 m2) and drawing (24.50 m2)"},
+    {"id": "E4", "kind": "storey_level", "key": "level_code", "description": "Storey label vs elevation order disagreement"},
+    {"id": "E5", "kind": "cross_storey_room_match", "key": "level_code", "description": "Room 1.09 on drawing level 01 vs IFC level 02"},
+    {"id": "E6", "kind": "changed_content", "key": "doc", "description": "Drawing SHA-256 differs from CDE register hash for same filename"},
+    {"id": "E7", "kind": "georeferencing_mismatch", "key": "geo.crs_epsg", "description": "Arch model EPSG:25832 vs MEP model EPSG:31467"},
+    {"id": "E8", "kind": "georeferencing_mismatch", "key": "geo.eastings", "description": "Arch vs MEP IfcMapConversion Eastings offset > 0.05 m"},
+    {"id": "E9", "kind": "validation_failure", "key": "validation.status", "description": "IDS 1.0 fire-rating specification failure"},
+    {"id": "E10", "kind": "validation_failure", "key": "validation.status", "description": "SHACL space area validation violation"}
+  ],
+  "thresholds": {
+    "min_link_precision": 1.0,
+    "min_link_recall": 1.0,
+    "min_conflict_recall": 0.9,
+    "max_wrong_fills": 0,
+    "require_deterministic": true
+  }
+}

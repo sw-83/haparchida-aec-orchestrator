@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>haparchida inspector</title>
+<style>
+/* SPDX-License-Identifier: Apache-2.0 */
+/* One self-contained page: no external scripts, fonts, images or requests. */
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --neutral: #9c9c9c;
+  --on-warning: #0b0b0b; --wash: rgba(37,125,224,0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --wash: rgba(51,140,237,0.14);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --series-1: #338ced; --series-2: #e76624; --wash: rgba(51,140,237,0.14);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; min-height: 100vh; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 28px 0 10px; }
+h3 { font-size: 14px; margin: 0 0 6px; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; justify-content: space-between; }
+.hero { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.hero .card { min-width: 150px; }
+.hero .num { font-size: 28px; font-weight: 600; }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.tile dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 8px 0 0; font-size: 12px; }
+.tile dt { color: var(--text-secondary); white-space: nowrap; }
+.tile dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; text-align: right; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); }
+.badge i { font-style: normal; display: inline-block; width: 16px; height: 16px; line-height: 16px; text-align: center; border-radius: 50%; font-size: 11px; color: #fff; }
+.st-ok i { background: var(--good); } .st-needs_you i { background: var(--warning); color: var(--on-warning); }
+.st-warning i { background: var(--serious); } .st-error i { background: var(--critical); }
+.st-aborted i { background: var(--critical); } .aborted-note { color: var(--critical); font-weight: 600; margin-top: 4px; }
+.st-no_output i, .st-in_development i { background: var(--neutral); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+select, input, textarea, button { font: inherit; color: inherit; }
+select, input[type=text], textarea { background: var(--surface-1); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; }
+textarea { width: 100%; min-height: 40px; }
+button { background: var(--surface-1); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--wash); }
+button:disabled { cursor: not-allowed; opacity: .55; }
+button.primary { border-color: var(--series-1); font-weight: 600; }
+button.chosen { outline: 2px solid var(--series-1); outline-offset: 1px; }
+.qlist { display: grid; gap: 10px; }
+.q header { justify-content: flex-start; gap: 8px; }
+.q .id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.answers { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.confirm { margin-top: 6px; padding: 8px; border-radius: 6px; background: var(--wash); display: none; }
+.confirm.show { display: block; }
+code.cmd { display: block; white-space: pre-wrap; word-break: break-all; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--page); border: 1px solid var(--border); user-select: all; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart details { margin-top: 6px; font-size: 12px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; z-index: 10; }
+.tip strong { font-variant-numeric: tabular-nums; }
+.timeline { display: grid; gap: 6px; }
+.empty { padding: 10px; }
+.mode { font-size: 12px; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 4px; background: var(--c); }
+@media (forced-colors: active) { .badge i { forced-color-adjust: none; } }
+</style>
+</head>
+<body>
+<div class="viz-root" id="root">
+  <header>
+    <div>
+      <h1>haparchida inspector <span class="muted" id="ws"></span></h1>
+      <div class="muted small" id="gen">Waiting for data…</div>
+    </div>
+    <div class="mode muted" id="mode"></div>
+  </header>
+  <div class="hero" id="hero"></div>
+
+  <h2>Series</h2>
+  <div class="board" id="board"></div>
+
+  <h2>Waiting for you</h2>
+  <div class="filters">
+    <label class="small">Tool <select id="f-tool"><option value="">all</option></select></label>
+    <label class="small">Kind <select id="f-kind"><option value="">all</option></select></label>
+    <label class="small">Waiting <select id="f-age">
+      <option value="">any time</option><option value="7">over 7 days</option><option value="30">over 30 days</option>
+    </select></label>
+    <label class="small"><input type="checkbox" id="f-answered"> show answered</label>
+  </div>
+  <div class="qlist" id="questions"></div>
+
+  <h2>Charts</h2>
+  <div class="charts" id="charts"></div>
+
+  <h2>Decision log</h2>
+  <div class="timeline" id="decisions"></div>
+
+  <h2>AI oversight &amp; semantic verification</h2>
+  <div class="timeline" id="oversight"></div>
+
+  <h2>Converter runs</h2>
+  <div class="timeline" id="runs"></div>
+  <div class="tip" id="tip" role="status"></div>
+</div>
+<script id="haparchida-data" type="application/json">/*__HAPARCHIDA_DATA__*/</script>
+<script>
+"use strict";
+(function () {
+  var DATA = null;
+  var APP = { live: false, nextId: 1, pending: {} };
+  var $ = function (id) { return document.getElementById(id); };
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    if (attrs) { for (var k in attrs) { if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]); } }
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  function svg(tag, attrs) {
+    var n = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function fmtTime(s) { return s ? String(s).replace("T", " ").replace("Z", " UTC") : "–"; }
+  function ageDays(s) {
+    if (!s) return null;
+    var t = Date.parse(String(s).length === 10 ? s + "T00:00:00Z" : s);
+    return isNaN(t) ? null : Math.floor((Date.now() - t) / 86400000);
+  }
+  var STATE_LABEL = { ok: ["✓", "OK"], needs_you: ["!", "Needs you"], warning: ["▲", "Warnings"],
+    no_output: ["○", "No output yet"], in_development: ["◌", "In development"], error: ["✕", "Error"],
+    aborted: ["■", "Aborted"] };
+  function badge(state) {
+    var b = el("span", { "class": "badge st-" + state });
+    var lab = STATE_LABEL[state] || ["?", state];
+    b.appendChild(el("i", { "aria-hidden": "true" }, lab[0]));
+    b.appendChild(document.createTextNode(lab[1]));
+    return b;
+  }
+
+  /* ---------------------------------------------------------------- tooltip */
+  var tip = $("tip");
+  function showTip(evt, value, label) {
+    clear(tip);
+    tip.appendChild(el("strong", null, value));
+    tip.appendChild(document.createTextNode(" " + label));
+    tip.style.display = "block";
+    var x = (evt.clientX || 0) + 12, y = (evt.clientY || 0) + 12;
+    if (evt.type === "focus" && evt.target.getBoundingClientRect) {
+      var r = evt.target.getBoundingClientRect(); x = r.right + 6; y = r.top;
+    }
+    tip.style.left = Math.min(x, window.innerWidth - 180) + "px";
+    tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+  function hover(node, value, label) {
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("aria-label", value + " " + label);
+    node.addEventListener("pointermove", function (e) { showTip(e, value, label); });
+    node.addEventListener("focus", function (e) { showTip(e, value, label); });
+    node.addEventListener("pointerleave", hideTip);
+    node.addEventListener("blur", hideTip);
+  }
+
+  /* ---------------------------------------------------------------- charts */
+  function tableView(rows, cols) {
+    var d = el("details"); d.appendChild(el("summary", null, "Table"));
+    var t = el("table"), tr = el("tr");
+    cols.forEach(function (c, i) { tr.appendChild(el("th", i ? { "class": "n" } : null, c)); });
+    t.appendChild(tr);
+    rows.forEach(function (r) {
+      var row = el("tr");
+      r.forEach(function (v, i) { row.appendChild(el("td", i ? { "class": "n" } : null, v)); });
+      t.appendChild(row);
+    });
+    d.appendChild(t); return d;
+  }
+  function chartCard(title, sub) {
+    var c = el("div", { "class": "card chart" });
+    c.appendChild(el("h3", null, title));
+    if (sub) c.appendChild(el("div", { "class": "muted small" }, sub));
+    return c;
+  }
+  function barPath(x, y, w, h, horizontal) {
+    var r = Math.min(4, horizontal ? h / 2 : w / 2, horizontal ? w : h);
+    if (horizontal) {
+      return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) +
+        "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+    }
+    return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y +
+      "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+  }
+  /* Horizontal bars: one series, value labels at the bar end, no legend. */
+  function hbars(title, rows, unit, sub) {
+    var c = chartCard(title, sub);
+    if (!rows || !rows.length) { c.appendChild(el("div", { "class": "muted small empty" }, "No data yet.")); return c; }
+    rows = rows.slice(0, 12);
+    var W = 320, labelW = 128, rowH = 22, barH = 14, H = rows.length * rowH + 4;
+    var max = Math.max.apply(null, rows.map(function (r) { return r.value; })) || 1;
+    var s = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title });
+    s.appendChild(svg("line", { x1: labelW, x2: labelW, y1: 0, y2: H, stroke: "var(--axis)" }));
+    rows.forEach(function (r, i) {
+      var y = i * rowH + 4, w = Math.max(2, (W - labelW - 44) * r.value / max);
+      var lab = svg("text", { x: labelW - 6, y: y + barH - 3, "text-anchor": "end", "font-size": 11, fill: "var(--text-secondary)" });
+      lab.textContent = r.label.length > 18 ? r.label.slice(0, 17) + "…" : r.label;
+      s.appendChild(lab);
+      var bar = svg("path", { d: barPath(labelW, y, w, barH, true), fill: "var(--series-1)" });
+      s.appendChild(bar);
+      var hit = svg("rect", { x: 0, y: y - 3, width: W, height: rowH, fill: "transparent" });
+      hover(hit, r.value + (unit ? " " + unit : ""), r.label);
+      s.appendChild(hit);
+      var v = svg("text", { x: labelW + w + 4, y: y + barH - 3, "font-size": 11, fill: "var(--text-primary)" });
+      v.textContent = r.value; s.appendChild(v);
+    });
+    c.appendChild(s);
+    c.appendChild(tableView(rows.map(function (r) { return [r.label, r.value]; }), ["Category", unit || "Count"]));
+    return c;
+  }
+  /* Columns over ordered time buckets (weeks, months). */
+  function columns(title, rows, unit, sub) {
+    var c = chartCard(title, sub);
+    if (!rows || !rows.length) { c.appendChild(el("div", { "class": "muted small empty" }, "No data yet.")); return c; }
+    rows = rows.slice(-26);
+    var W = 320, H = 150, padL = 28, padB = 22, padT = 8;
+    var max = Math.max.apply(null, rows.map(function (r) { return r.value; })) || 1;
+    var band = (W - padL) / rows.length, bw = Math.min(24, band - 2);
+    var s = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title });
+    [0, 0.5, 1].forEach(function (f) {
+      var y = padT + (H - padB - padT) * (1 - f);
+      s.appendChild(svg("line", { x1: padL, x2: W, y1: y, y2: y, stroke: f ? "var(--grid)" : "var(--axis)" }));
+      var t = svg("text", { x: padL - 4, y: y + 4, "text-anchor": "end", "font-size": 10, fill: "var(--text-secondary)" });
+      t.textContent = Math.round(max * f); s.appendChild(t);
+    });
+    rows.forEach(function (r, i) {
+      var h = Math.max(1, (H - padB - padT) * r.value / max), x = padL + i * band + (band - bw) / 2;
+      s.appendChild(svg("path", { d: barPath(x, H - padB - h, bw, h, false), fill: "var(--series-1)" }));
+      var hit = svg("rect", { x: padL + i * band, y: padT, width: band, height: H - padB - padT, fill: "transparent" });
+      hover(hit, r.value + (unit ? " " + unit : ""), r.label); s.appendChild(hit);
+      if (i === 0 || i === rows.length - 1 || rows.length <= 6) {
+        var t = svg("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle", "font-size": 10, fill: "var(--text-secondary)" });
+        t.textContent = r.label; s.appendChild(t);
+      }
+    });
+    c.appendChild(s);
+    c.appendChild(tableView(rows.map(function (r) { return [r.label, r.value]; }), ["Period", unit || "Count"]));
+    return c;
+  }
+  /* Two lines on one axis: open and decided questions per history point. */
+  function lines(title, points, sub) {
+    var c = chartCard(title, sub);
+    if (!points || points.length < 2) {
+      c.appendChild(el("div", { "class": "muted small empty" }, "History starts with the next 'monitor' run or decision; two points are needed for a line."));
+      return c;
+    }
+    points = points.slice(-60);
+    var series = [{ key: "open", label: "Open", color: "var(--series-1)" }, { key: "decided", label: "Decided", color: "var(--series-2)" }];
+    var lg = el("div", { "class": "legend" });
+    series.forEach(function (sr) { var sp = el("span", null, sr.label); sp.style.setProperty("--c", sr.color); lg.appendChild(sp); });
+    c.appendChild(lg);
+    var W = 320, H = 150, padL = 28, padR = 52, padB = 22, padT = 8;
+    var max = 1;
+    points.forEach(function (p) { series.forEach(function (sr) { max = Math.max(max, p[sr.key] || 0); }); });
+    var X = function (i) { return padL + (W - padL - padR) * (points.length === 1 ? 0 : i / (points.length - 1)); };
+    var Y = function (v) { return padT + (H - padB - padT) * (1 - v / max); };
+    var s = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title });
+    [0, 0.5, 1].forEach(function (f) {
+      var y = Y(max * f);
+      s.appendChild(svg("line", { x1: padL, x2: W - padR, y1: y, y2: y, stroke: f ? "var(--grid)" : "var(--axis)" }));
+      var t = svg("text", { x: padL - 4, y: y + 4, "text-anchor": "end", "font-size": 10, fill: "var(--text-secondary)" });
+      t.textContent = Math.round(max * f); s.appendChild(t);
+    });
+    series.forEach(function (sr) {
+      var d = points.map(function (p, i) { return (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p[sr.key] || 0).toFixed(1); }).join("");
+      s.appendChild(svg("path", { d: d, fill: "none", stroke: sr.color, "stroke-width": 2, "stroke-linejoin": "round" }));
+      var last = points[points.length - 1];
+      var t = svg("text", { x: W - padR + 6, y: Y(last[sr.key] || 0) + 4, "font-size": 11, fill: "var(--text-primary)" });
+      t.textContent = sr.label + " " + (last[sr.key] || 0); s.appendChild(t);
+    });
+    ["first", "last"].forEach(function (which) {
+      var i = which === "first" ? 0 : points.length - 1;
+      var t = svg("text", { x: X(i), y: H - 6, "text-anchor": which === "first" ? "start" : "end", "font-size": 10, fill: "var(--text-secondary)" });
+      t.textContent = String(points[i].at).slice(0, 10); s.appendChild(t);
+    });
+    var cross = svg("line", { x1: 0, x2: 0, y1: padT, y2: H - padB, stroke: "var(--axis)", visibility: "hidden" });
+    s.appendChild(cross);
+    var hit = svg("rect", { x: padL, y: padT, width: W - padL - padR, height: H - padB - padT, fill: "transparent", tabindex: 0 });
+    hit.addEventListener("pointermove", function (e) {
+      var box = s.getBoundingClientRect(), vx = (e.clientX - box.left) * W / box.width;
+      var i = Math.max(0, Math.min(points.length - 1, Math.round((vx - padL) / ((W - padL - padR) / Math.max(1, points.length - 1)))));
+      cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
+      var p = points[i];
+      showTip(e, "Open " + (p.open || 0) + " · Decided " + (p.decided || 0), fmtTime(p.at));
+    });
+    hit.addEventListener("pointerleave", function () { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    s.appendChild(hit);
+    c.appendChild(s);
+    c.appendChild(tableView(points.map(function (p) { return [fmtTime(p.at), p.open || 0, p.decided || 0, p.dismissed || 0]; }),
+      ["Time", "Open", "Decided", "Dismissed"]));
+    return c;
+  }
+
+  /* ---------------------------------------------------------------- render */
+  function tileFor(t) {
+    var c = el("div", { "class": "card tile" });
+    var h = el("h3", null, t.tool); c.appendChild(h);
+    c.appendChild(badge(t.state));
+    c.appendChild(el("div", { "class": "muted small" }, t.role || ""));
+    var dl = el("dl");
+    function row(k, v) { dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, v)); }
+    if (t.state !== "in_development") {
+      row("output", t.output_dir || "–");
+      row("last run", t.last_run ? fmtTime(t.last_run) : "–");
+      row("open questions", t.open_questions || 0);
+      for (var k in (t.counts || {})) row(k.replace(/_/g, " "), t.counts[k]);
+      if (t.manual) row("run by", "you (Outlook)");
+    }
+    c.appendChild(dl);
+    (t.warnings || []).forEach(function (w) { c.appendChild(el("div", { "class": "small" }, "▲ " + w)); });
+    return c;
+  }
+  function hubTile(h) {
+    var c = el("div", { "class": "card tile" });
+    c.appendChild(el("h3", null, "aec-orchestrator (hub)"));
+    c.appendChild(badge(h.kit_ok && h.settings_ok ? (h.open_questions || h.runs_aborted ? "needs_you" : "ok") : "error"));
+    c.appendChild(el("div", { "class": "muted small" }, "Card contract, settings, decisions"));
+    if (h.runs_aborted) c.appendChild(el("div", { "class": "aborted-note" }, "■ " + h.runs_aborted + " converter run(s) aborted: run them again (see Converter runs)."));
+    var dl = el("dl");
+    function row(k, v) { dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, v)); }
+    row("version", h.version); row("card kit", (h.kit_hash || "").slice(0, 12) + (h.kit_ok ? " ✓" : " ✕"));
+    row("settings", (h.settings === "defaults" ? "built-in defaults" : "project file") + (h.settings_ok ? " ✓" : " ✕"));
+    row("registry", h.registry ? ("synced " + ((h.registry_info || {}).generated_at || "")) : "not yet: run sync");
+    row("runs logged", (h.runs || []).length);
+    if (h.runs_running) row("runs running", h.runs_running);
+    if (h.runs_aborted) row("runs aborted", h.runs_aborted);
+    c.appendChild(dl);
+    (h.settings_problems || []).slice(0, 3).forEach(function (p) { c.appendChild(el("div", { "class": "small" }, "✕ " + p)); });
+    return c;
+  }
+
+  function heroCard(num, label) {
+    var c = el("div", { "class": "card" });
+    c.appendChild(el("div", { "class": "num" }, num));
+    c.appendChild(el("div", { "class": "muted small" }, label));
+    return c;
+  }
+
+  function fillSelect(sel, values) {
+    var cur = sel.value; while (sel.options.length > 1) sel.remove(1);
+    values.forEach(function (v) { sel.appendChild(el("option", { value: v }, v)); });
+    sel.value = values.indexOf(cur) >= 0 ? cur : "";
+  }
+
+  function questionCard(q) {
+    var c = el("div", { "class": "card q" });
+    var hd = el("header");
+    hd.appendChild(badge(q.state === "open" ? (q.severity === "error" ? "error" : "needs_you") : "ok"));
+    hd.appendChild(el("span", { "class": "id" }, q.id));
+    hd.appendChild(el("span", { "class": "muted small" }, q.tool + " · " + q.kind.replace(/_/g, " ")));
+    c.appendChild(hd);
+    c.appendChild(el("h3", null, q.title));
+    c.appendChild(el("div", null, q.text));
+    var age = ageDays(q.waiting_since);
+    c.appendChild(el("div", { "class": "muted small" }, "Waiting since " + fmtTime(q.waiting_since) +
+      (age !== null ? " (" + age + " days)" : "") + " · source " + q.source));
+    if (q.values && q.values.length) {
+      var t = el("table"), tr = el("tr");
+      ["", "Value", "Source"].forEach(function (h) { tr.appendChild(el("th", null, h)); });
+      t.appendChild(tr);
+      q.values.forEach(function (v) {
+        var r = el("tr"); r.appendChild(el("td", null, v.label)); r.appendChild(el("td", null, v.value)); r.appendChild(el("td", { "class": "muted" }, v.source));
+        t.appendChild(r);
+      });
+      c.appendChild(t);
+    }
+    if (q.decision) {
+      c.appendChild(el("div", { "class": "small" }, (q.decision.dismissed ? "Dismissed" : "Answered: " + q.decision.value) +
+        " · " + fmtTime(q.decision.at) + (q.decision.note ? " · note: " + q.decision.note : "")));
+    }
+    var answers = el("div", { "class": "answers" });
+    var custom = el("input", { type: "text", placeholder: "your own value", "aria-label": "Your own value" });
+    custom.style.display = "none";
+    var note = el("textarea", { placeholder: "note (optional)", "aria-label": "Note" });
+    var confirm = el("div", { "class": "confirm" });
+    var chosen = null;
+    function choose(opt, btn) {
+      chosen = opt;
+      Array.prototype.forEach.call(answers.querySelectorAll("button"), function (b) { b.classList.remove("chosen"); });
+      btn.classList.add("chosen");
+      custom.style.display = opt.value === "custom" ? "inline-block" : "none";
+      renderConfirm();
+    }
+    function finalValue() {
+      if (!chosen) return null;
+      if (chosen.value === "custom") return custom.value.trim() || null;
+      return chosen.value;
+    }
+    function renderConfirm() {
+      clear(confirm); confirm.classList.add("show");
+      var v = finalValue();
+      if (v === null) { confirm.appendChild(el("div", { "class": "small" }, "Type your value first.")); return; }
+      var dismiss = v === "dismiss";
+      if (APP.live) {
+        confirm.appendChild(el("div", { "class": "small" }, dismiss ? "Dismiss " + q.id + "?" : "Record “" + v + "” for " + q.id + "?"));
+        var ok = el("button", { "class": "primary", type: "button" }, "Confirm");
+        var status = el("span", { "class": "small muted" });
+        ok.addEventListener("click", function () {
+          ok.disabled = true; status.textContent = " saving…";
+          var args = { question_id: q.id, note: note.value };
+          if (dismiss) args.dismiss = true; else args.value = v;
+          callTool("dashboard_record_decision", args).then(function (res) {
+            var sc = res && res.structuredContent;
+            if (res && res.isError) { status.textContent = " " + textOf(res); ok.disabled = false; return; }
+            status.textContent = " saved";
+            if (sc && sc.snapshot) render(sc.snapshot); else refresh();
+          }, function (err) { status.textContent = " failed: " + err; ok.disabled = false; });
+        });
+        confirm.appendChild(ok); confirm.appendChild(status);
+      } else {
+        confirm.appendChild(el("div", { "class": "small" }, "This page is a read-only file. Run this in the project folder:"));
+        var cmd = "haparchida-aec-orchestrator decide --project . " + q.id + (dismiss ? " --dismiss" : " --value " + shq(v)) +
+          (note.value.trim() ? " --note " + shq(note.value.trim()) : "");
+        confirm.appendChild(el("code", { "class": "cmd" }, cmd));
+      }
+    }
+    custom.addEventListener("input", renderConfirm);
+    note.addEventListener("input", function () { if (chosen) renderConfirm(); });
+    (q.options || []).forEach(function (opt) {
+      var b = el("button", { type: "button" }, opt.label);
+      b.addEventListener("click", function () { choose(opt, b); });
+      answers.appendChild(b);
+    });
+    c.appendChild(answers); c.appendChild(custom); c.appendChild(note); c.appendChild(confirm);
+    return c;
+  }
+  function shq(s) { return /^[A-Za-z0-9_.,:@%+=\/-]+$/.test(s) ? s : "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+
+  function renderQuestions() {
+    var box = $("questions"); clear(box);
+    var tool = $("f-tool").value, kind = $("f-kind").value, age = parseInt($("f-age").value || "0", 10), all = $("f-answered").checked;
+    var qs = (DATA.questions || []).filter(function (q) {
+      if (!all && q.state !== "open") return false;
+      if (tool && q.tool !== tool) return false;
+      if (kind && q.kind !== kind) return false;
+      if (age) { var a = ageDays(q.waiting_since); if (a === null || a < age) return false; }
+      return true;
+    });
+    if (!qs.length) { box.appendChild(el("div", { "class": "card empty muted" }, all ? "No questions match the filters." : "Nothing is waiting for you.")); return; }
+    qs.forEach(function (q) { box.appendChild(questionCard(q)); });
+  }
+
+  function render(data) {
+    if (!data || data.schema !== "haparchida.monitor/1") return;
+    DATA = data;
+    $("ws").textContent = "· " + data.workspace;
+    $("gen").textContent = "Snapshot " + fmtTime(data.generated_at);
+    $("mode").textContent = APP.live ? "Live in your MCP host: answers are saved when you confirm." : "Read-only file: answers are given with the decide command.";
+    var hero = $("hero"); clear(hero);
+    var qc = data.question_counts || {};
+    hero.appendChild(heroCard(qc.open || 0, "questions waiting for you"));
+    var oldest = data.hub && data.hub.oldest_waiting;
+    hero.appendChild(heroCard(oldest ? (ageDays(oldest) + " d") : "–", "oldest wait" + (oldest ? " (since " + String(oldest).slice(0, 10) + ")" : "")));
+    hero.appendChild(heroCard(qc.decided || 0, "answered"));
+    hero.appendChild(heroCard((data.series || []).filter(function (t) { return t.present; }).length + " / " + (data.series || []).length, "converters with output"));
+
+    var board = $("board"); clear(board);
+    (data.series || []).forEach(function (t) { board.appendChild(tileFor(t)); });
+    if (data.hub) board.appendChild(hubTile(data.hub));
+
+    var tools = {}, kinds = {};
+    (data.questions || []).forEach(function (q) { tools[q.tool] = 1; kinds[q.kind] = 1; });
+    fillSelect($("f-tool"), Object.keys(tools).sort());
+    fillSelect($("f-kind"), Object.keys(kinds).sort());
+    renderQuestions();
+
+    var charts = $("charts"); clear(charts);
+    var by = {}; (data.series || []).forEach(function (t) { by[t.tool] = t.charts || {}; });
+    var cde = by["cde-json"] || {}, ifc = by["ifc-json"] || {}, vp = by["vectorpdf-json"] || {}, pm = by["pdf-markdown"] || {}, om = by["outlook-markdown"] || {};
+    charts.appendChild(lines("Questions over time", data.history, "Open and decided questions at each monitor run"));
+    charts.appendChild(hbars("CDE containers by ISO 19650 status", cde.status, "containers"));
+    charts.appendChild(columns("CDE lifecycle events per week", cde.events_per_week, "events"));
+    charts.appendChild(hbars("Drawing revisions recorded per plan", vp.revisions_per_plan, "revisions", "From vectorpdf history"));
+    charts.appendChild(hbars("Drawing extraction audit status", vp.audit_status, "drawings"));
+    charts.appendChild(hbars("IFC round-trip verdicts", ifc.verdicts, "models"));
+    charts.appendChild(hbars("IFC round-trip differences by category", ifc.error_categories, "differences"));
+    charts.appendChild(hbars("PDF pages by type", pm.page_types, "pages", "pdf-markdown"));
+    charts.appendChild(hbars("PDF page text coverage", pm.coverage, "pages"));
+    charts.appendChild(columns("E-mail notes per month", om.notes_per_month, "notes"));
+
+    var dl = $("decisions"); clear(dl);
+    if (!(data.decisions || []).length) dl.appendChild(el("div", { "class": "card empty muted" }, "No decisions yet."));
+    (data.decisions || []).forEach(function (d) {
+      var c = el("div", { "class": "card small" });
+      c.appendChild(el("strong", null, d.dismissed ? "Dismissed" : "“" + d.value + "”"));
+      c.appendChild(document.createTextNode(" · " + d.question_id + " · " + fmtTime(d.at) + " · " + d.status + " · via " + (d.via || "?")));
+      if (d.question && d.question.title) c.appendChild(el("div", { "class": "muted" }, d.question.title));
+      if (d.note) c.appendChild(el("div", null, "Note: " + d.note));
+      dl.appendChild(c);
+    });
+
+    var ov = $("oversight"); if (ov) {
+      clear(ov);
+      var ai = data.ai_oversight || {}, sv = data.semantic_verification || {};
+      var sum = el("div", { "class": "card small" });
+      sum.appendChild(el("strong", null, "AI proposals and human decisions"));
+      sum.appendChild(el("div", { "class": "muted" },
+        "Local AI proposals: " + (ai.proposals_total || 0) +
+        " (verified " + (ai.proposals_verified || 0) + ", pending " + (ai.proposals_pending || 0) + ", rejected " + (ai.proposals_rejected || 0) + ") · " +
+        "Human decisions: " + (ai.human_decisions || 0) + " · " +
+        "BCF issues: " + (sv.issues || 0) + " · " +
+        "Validations: " + (sv.validations_total || 0) + " (" + (sv.validations_failed || 0) + " failed)"
+      ));
+      ov.appendChild(sum);
+      (ai.recent_proposals || []).forEach(function (p) {
+        var pc = el("div", { "class": "card small" });
+        pc.appendChild(badge(p.state === "proposed_verified" ? "ok" : p.state === "proposed_pending" ? "needs_you" : "error"));
+        pc.appendChild(document.createTextNode(" " + p.proposal_id + " · " + p.task + " -> " + p.target + " = " + String(p.proposed_value) + " (" + p.model + ")"));
+        if (p.rationale) pc.appendChild(el("div", { "class": "muted" }, p.rationale));
+        ov.appendChild(pc);
+      });
+    }
+
+    var rl = $("runs"); clear(rl);
+    var runs = (data.hub && data.hub.runs) || [];
+    if (!runs.length) rl.appendChild(el("div", { "class": "card empty muted" }, "No converter runs started from the inspector yet."));
+    runs.forEach(function (r) {
+      var c = el("div", { "class": "card small" });
+      c.appendChild(badge(r.status === "finished" ? "ok" : r.status === "running" ? "needs_you" : r.status === "aborted" ? "aborted" : "error"));
+      c.appendChild(document.createTextNode(" " + r.run_id + " · " + r.tool + " · started " + fmtTime(r.started_at) +
+        (r.finished_at ? " · ended " + fmtTime(r.finished_at) : "") + (r.exit_code !== undefined && r.exit_code !== null ? " · exit " + r.exit_code : "")));
+      if (r.status === "aborted") c.appendChild(el("div", { "class": "aborted-note" }, "Aborted: " + (r.reason || "the server that started it stopped") + "."));
+      c.appendChild(el("code", { "class": "cmd" }, r.command || ""));
+      rl.appendChild(c);
+    });
+    sendSize();
+  }
+
+  ["f-tool", "f-kind", "f-age", "f-answered"].forEach(function (id) { $(id).addEventListener("change", function () { if (DATA) renderQuestions(); sendSize(); }); });
+
+  /* ---------------------------------------------------------------- MCP Apps (io.modelcontextprotocol/ui) */
+  function post(msg) { if (window.parent && window.parent !== window) window.parent.postMessage(msg, "*"); }
+  function request(method, params) {
+    var id = APP.nextId++;
+    post({ jsonrpc: "2.0", id: id, method: method, params: params || {} });
+    return new Promise(function (resolve, reject) {
+      APP.pending[id] = { resolve: resolve, reject: reject };
+      setTimeout(function () { if (APP.pending[id]) { delete APP.pending[id]; reject("no answer from the host"); } }, 60000);
+    });
+  }
+  function callTool(name, args) { return request("tools/call", { name: name, arguments: args }); }
+  function textOf(res) { return ((res && res.content) || []).map(function (c) { return c.text || ""; }).join(" "); }
+  function refresh() { callTool("show_dashboard", {}).then(function (res) { if (res && res.structuredContent) render(res.structuredContent); }); }
+  function applyTheme(ctx) { if (ctx && (ctx.theme === "dark" || ctx.theme === "light")) document.documentElement.setAttribute("data-theme", ctx.theme); }
+  var lastH = 0;
+  function sendSize() {
+    if (!APP.live) return;
+    var h = document.documentElement.scrollHeight;
+    if (Math.abs(h - lastH) > 4) { lastH = h; post({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { width: document.documentElement.scrollWidth, height: h } }); }
+  }
+  window.addEventListener("message", function (ev) {
+    if (ev.source !== window.parent) return;
+    var m = ev.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.id !== undefined && APP.pending[m.id] && (m.result !== undefined || m.error !== undefined)) {
+      var p = APP.pending[m.id]; delete APP.pending[m.id];
+      if (m.error) p.reject(m.error.message || "error"); else p.resolve(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/tool-result" && m.params) {
+      if (m.params.structuredContent) render(m.params.structuredContent);
+    } else if (m.method === "ui/notifications/host-context-changed") {
+      applyTheme(m.params);
+    } else if (m.method === "ui/resource-teardown" && m.id !== undefined) {
+      post({ jsonrpc: "2.0", id: m.id, result: {} });
+    } else if (m.method === "ping" && m.id !== undefined) {
+      post({ jsonrpc: "2.0", id: m.id, result: {} });
+    }
+  });
+
+  var embedded = null;
+  try { embedded = JSON.parse($("haparchida-data").textContent || "null"); } catch (e) { embedded = null; }
+  if (embedded && embedded.schema) {
+    render(embedded);
+  } else if (window.parent && window.parent !== window) {
+    APP.live = true;
+    request("ui/initialize", {
+      protocolVersion: "2026-01-26",
+      appInfo: { name: "haparchida-inspector", version: "1" },
+      clientInfo: { name: "haparchida-inspector", version: "1" },
+      appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }
+    }).then(function (res) {
+      applyTheme(res && res.hostContext);
+      post({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
+      $("mode").textContent = "Live in your MCP host.";
+    }, function () { $("gen").textContent = "The host did not answer; showing nothing."; });
+    if (window.ResizeObserver) new ResizeObserver(sendSize).observe(document.body);
+  } else {
+    $("gen").textContent = "No data in this file. Create it with: haparchida-aec-orchestrator monitor --project . --html inspector.html";
+  }
+})();
+</script>
+</body>
+</html>

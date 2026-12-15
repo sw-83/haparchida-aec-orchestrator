@@ -1,0 +1,45 @@
+{
+  "schema": "haparchida.converter_runs/1",
+  "about": "How the inspector may run a converter after the user confirms. Arguments are built from these recipes only; flags must be in allowed_flags (checked against tests/data/series_cli.json). outlook-markdown is a manual Outlook macro and is never run.",
+  "runs": {
+    "cde-json": {
+      "output_key": "cde",
+      "args": ["convert", "--out", "{out}", "--link-workspace", "."],
+      "input_flags": {
+        ".csv": "--register",
+        ".tsv": "--register",
+        ".xlsx": "--register",
+        ".json": "--opencde",
+        ".bcf": "--bcf",
+        ".bcfzip": "--bcf",
+        ".icdd": "--icdd",
+        "<folder>": "--folder"
+      },
+      "max_inputs": 20,
+      "project_flags": {"project_id": "--project-id", "project_name": "--project-name"},
+      "allowed_flags": ["--out", "--link-workspace", "--register", "--opencde", "--bcf", "--icdd", "--folder", "--project-id", "--project-name", "--phase-template", "--profile", "--anonymize", "--generated-at", "--midp", "--context"]
+    },
+    "ifc-json": {
+      "output_key": "ifc",
+      "args": ["{input}", "--output", "{out}/{stem}"],
+      "input_extensions": [".ifc", ".ifczip"],
+      "max_inputs": 1,
+      "allowed_flags": ["--output", "--profile", "--geometry", "--params", "--generated-at", "--context"]
+    },
+    "vectorpdf-json": {
+      "output_key": "vectorpdf",
+      "args": ["convert", "{input}", "--out", "{out}", "--history-dir", "{history}"],
+      "input_extensions": [".pdf", "<folder>"],
+      "max_inputs": 1,
+      "allowed_flags": ["--out", "--history-dir", "--backend", "--build-library", "--generated-at", "--context"]
+    },
+    "pdf-markdown": {
+      "output_key": "pdf_markdown",
+      "args": ["convert", "{input}", "--output", "{out}"],
+      "input_extensions": [".pdf", "<folder>"],
+      "max_inputs": 1,
+      "requires_setting": "mcp.include_optional_pdf_markdown",
+      "allowed_flags": ["--output", "--ocr-lang", "--engine"]
+    }
+  }
+}

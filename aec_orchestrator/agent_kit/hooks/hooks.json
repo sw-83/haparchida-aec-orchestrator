@@ -1,0 +1,44 @@
+{
+  "schema": "haparchida.hooks/1",
+  "protocol": {
+    "transport": "cli-or-stdin-json",
+    "stdin_format": "JSON object with event name and action payload (optional when CLI flags are passed)",
+    "stdin_timing": "Write the payload and close stdin right away. Without CLI flags a hook waits HAPARCHIDA_HOOK_STDIN_WAIT seconds (default 0.5, at most 60) for it and otherwise runs without a payload; a runtime that cannot send it in time passes the context as CLI flags instead.",
+    "stdout_format": "JSON object with event, decision (allow|deny|ask), rule_id, and reason",
+    "exit_codes": {
+      "0": "allow",
+      "2": "deny",
+      "3": "ask"
+    }
+  },
+  "hooks": [
+    {
+      "id": "haparchida-session-briefing",
+      "event": "session_start",
+      "module": "aec_orchestrator.agent_kit.hooks.session_briefing",
+      "cli": "haparchida-aec-orchestrator agent hook session-start",
+      "description": "Checks canonical contract kit integrity, probes installed haparchida CLIs, and summarizes workspace status and binding governance rules."
+    },
+    {
+      "id": "haparchida-safety-and-privacy-guard",
+      "event": "pre_action",
+      "module": "aec_orchestrator.agent_kit.hooks.safety_and_privacy_guard",
+      "cli": "haparchida-aec-orchestrator agent hook pre-action",
+      "description": "Blocks non-loopback LLM URLs, absolute user paths or emails in cards/registry payloads, hand-edits to generated orchestrator files or converter kit copies, and flags destructive shell commands."
+    },
+    {
+      "id": "haparchida-card-and-contract-check",
+      "event": "post_action",
+      "module": "aec_orchestrator.agent_kit.hooks.card_and_contract_check",
+      "cli": "haparchida-aec-orchestrator agent hook post-action",
+      "description": "Validates newly written *.card.json files against haparchida.card/1 and verifies contract kit integrity when contract folders are touched."
+    },
+    {
+      "id": "haparchida-workspace-consistency-check",
+      "event": "session_stop",
+      "module": "aec_orchestrator.agent_kit.hooks.workspace_consistency_check",
+      "cli": "haparchida-aec-orchestrator agent hook session-stop",
+      "description": "Checks workspace cards, agent_settings.json, and open conflict questions before concluding a session."
+    }
+  ]
+}

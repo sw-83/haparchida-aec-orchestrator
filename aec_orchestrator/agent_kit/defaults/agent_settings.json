@@ -1,0 +1,222 @@
+{
+  "schema": "haparchida.agent_settings/1",
+  "kit_version": "0.1.0",
+  "default_language": "en",
+  "governance": {
+    "execution_mode": "plan_first",
+    "provenance_required": true,
+    "no_silent_overwrite": true,
+    "conflicts_require_human": true,
+    "privacy_guard": true,
+    "forbid_absolute_paths_in_cards": true,
+    "forbid_pii_in_cards": true,
+    "forbid_hand_edits_to_generated_files": true,
+    "forbid_editing_converter_kit_copies": true
+  },
+  "workspace_layout": {
+    "orchestrator_dir": "_orchestrator",
+    "raw_input_dir": "raw",
+    "outputs": {
+      "cde": "cde_out",
+      "ifc": "ifc_out",
+      "vectorpdf": "vectorpdf_out",
+      "vectorpdf_history": "vectorpdf_history",
+      "pdf_markdown": "pdf_markdown_out",
+      "outlook_markdown": "raw/mail"
+    }
+  },
+  "series": {
+    "cde-json": {
+      "repo": "haparchida-cde-json",
+      "cli": "cde-json",
+      "env_cmd": "HAPARCHIDA_CDE_CMD",
+      "license": "Apache-2.0",
+      "optional_external": false,
+      "role": "CDE registers, ISO 19650 folders, BCF, openCDE, and ICDD lifecycle spine",
+      "input_extensions": [
+        ".csv",
+        ".tsv",
+        ".xlsx",
+        ".json",
+        ".bcf",
+        ".bcfzip",
+        ".icdd"
+      ],
+      "card_support": "native_card_v1",
+      "mcp": {
+        "supported": true,
+        "read_only": true,
+        "default_enabled": true
+      },
+      "default_flags": [
+        "--phase-template",
+        "iso19650_gates",
+        "--profile",
+        "compact"
+      ]
+    },
+    "ifc-json": {
+      "repo": "haparchida-ifc-json",
+      "cli": "ifc-json",
+      "env_cmd": "HAPARCHIDA_IFC_CMD",
+      "license": "Apache-2.0",
+      "optional_external": false,
+      "role": "Deterministic IFC4/IFC2X3 converter (compact JSON, ifcJSON, BOT graph, round-trip audit)",
+      "input_extensions": [
+        ".ifc",
+        ".ifczip"
+      ],
+      "card_support": "native_card_v1",
+      "mcp": {
+        "supported": false,
+        "read_only": true,
+        "default_enabled": false
+      },
+      "default_flags": [
+        "--profile",
+        "all",
+        "--geometry",
+        "none"
+      ]
+    },
+    "vectorpdf-json": {
+      "repo": "haparchida-vectorpdf-json",
+      "cli": "vectorpdf-json",
+      "env_cmd": "HAPARCHIDA_VECTORPDF_CMD",
+      "license": "Apache-2.0",
+      "optional_external": false,
+      "role": "Architectural vector PDF drawing converter (title blocks, legends, rooms, OCG layers, revision history)",
+      "input_extensions": [
+        ".pdf"
+      ],
+      "pdf_content_kind": "vector_drawing",
+      "card_support": "native_card_v1",
+      "mcp": {
+        "supported": true,
+        "read_only": true,
+        "default_enabled": true
+      },
+      "default_flags": [
+        "--backend",
+        "auto",
+        "--build-library"
+      ]
+    },
+    "pdf-markdown": {
+      "repo": "haparchida-pdf-markdown",
+      "cli": "python3 -m pdf_markdown",
+      "env_cmd": "HAPARCHIDA_PDF_MARKDOWN_CMD",
+      "license": "AGPL-3.0-only",
+      "optional_external": true,
+      "role": "Broad-context PDF-to-Markdown converter for reports, standards, specifications, and tables (excludes CAD drawings)",
+      "input_extensions": [
+        ".pdf"
+      ],
+      "pdf_content_kind": "document_prose_or_tables",
+      "card_support": "hub_adapter",
+      "mcp": {
+        "supported": true,
+        "read_only": false,
+        "default_enabled": false
+      },
+      "default_flags": []
+    },
+    "outlook-markdown": {
+      "repo": "haparchida-outlook-markdown",
+      "cli": "OutlookToMarkdown.bas (VBA macro, run by the user in classic Outlook on Windows)",
+      "invocation": "manual",
+      "license": "MIT",
+      "optional_external": true,
+      "role": "Exports selected e-mails into one Markdown note each (YAML front matter: subject, date, thread, attachments, tags); read-only on Outlook",
+      "input_extensions": [
+        ".md"
+      ],
+      "card_support": "hub_adapter",
+      "mcp": {
+        "supported": false,
+        "read_only": true,
+        "default_enabled": false
+      },
+      "default_flags": []
+    },
+    "aec-orchestrator": {
+      "repo": "haparchida-aec-orchestrator",
+      "cli": "haparchida-aec-orchestrator",
+      "env_cmd": "HAPARCHIDA_ORCHESTRATOR_CMD",
+      "license": "Apache-2.0",
+      "optional_external": false,
+      "role": "Hub for card contract validation, cross-tool metadata reconciliation, the inspector (status, open questions, decision log) and neutral agent control",
+      "input_extensions": [
+        ".card.json"
+      ],
+      "card_support": "canonical_hub",
+      "mcp": {
+        "supported": true,
+        "read_only": true,
+        "default_enabled": true
+      },
+      "default_flags": []
+    }
+  },
+  "local_llm": {
+    "enabled": false,
+    "provider": "off",
+    "loopback_only": true,
+    "allowed_hosts": [
+      "127.0.0.1",
+      "::1",
+      "localhost"
+    ],
+    "temperature": 0,
+    "proposals_only": true,
+    "env": {
+      "url": "HAPARCHIDA_AEC_ORCHESTRATOR_LLM_URL",
+      "model": "HAPARCHIDA_AEC_ORCHESTRATOR_LLM_MODEL",
+      "api_key": "HAPARCHIDA_AEC_ORCHESTRATOR_LLM_API_KEY"
+    }
+  },
+  "hooks": {
+    "enabled": true,
+    "manifest": "hooks/hooks.json",
+    "fail_closed_on_privacy": true,
+    "fail_closed_on_non_loopback_llm": true,
+    "require_confirmation_on_destructive": true
+  },
+  "mcp": {
+    "bundle": "mcp/mcp_servers.default.json",
+    "read_only_default": true,
+    "workspace_scoped_roots": true,
+    "include_optional_pdf_markdown": false,
+    "hub": {
+      "allow_runs": true,
+      "confirm": true
+    }
+  },
+  "agents": [
+    "agents/aec-orchestrator-coordinator.md",
+    "agents/cde-lifecycle-specialist.md",
+    "agents/ifc-model-specialist.md",
+    "agents/vectorpdf-drawing-specialist.md",
+    "agents/pdf-document-specialist.md",
+    "agents/information-manager-ilc.md",
+    "agents/compliance-and-permit-auditor.md",
+    "agents/handover-aim-dbl-specialist.md"
+  ],
+  "skills": [
+    "skills/aec-project-intake/SKILL.md",
+    "skills/cde-register-conversion/SKILL.md",
+    "skills/ifc-model-conversion/SKILL.md",
+    "skills/vectorpdf-drawing-conversion/SKILL.md",
+    "skills/pdf-document-conversion/SKILL.md",
+    "skills/orchestrator-reconcile/SKILL.md",
+    "skills/orchestrator-monitor/SKILL.md"
+  ],
+  "workflows": [
+    "workflows/01-workspace-bootstrap.md",
+    "workflows/02-full-project-ingestion.md",
+    "workflows/03-reconcile-and-resolve-conflicts.md",
+    "workflows/04-local-ai-adjudication.md",
+    "workflows/05-contract-kit-maintenance.md",
+    "workflows/06-monitor-and-decide.md"
+  ]
+}

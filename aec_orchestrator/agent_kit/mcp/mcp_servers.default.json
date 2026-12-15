@@ -1,0 +1,142 @@
+{
+  "schema": "haparchida.mcp_bundle/1",
+  "description": "Vendor-neutral stdio MCP server templates for the haparchida AEC series. Replace ${PROJECT_DIR} and ${PYTHON} or render via `haparchida-aec-orchestrator agent mcp-config --project <dir>`.",
+  "servers": {
+    "haparchida-cde-json": {
+      "enabled": true,
+      "read_only": true,
+      "license": "Apache-2.0",
+      "optional_external": false,
+      "status": "available",
+      "command": "cde-json",
+      "args": [
+        "mcp",
+        "--output-dir",
+        "${PROJECT_DIR}/cde_out"
+      ],
+      "env": {},
+      "tools": [
+        "get_project_manifest",
+        "query_containers",
+        "get_container_lineage",
+        "get_lifecycle_kpis",
+        "trace_artifact_context"
+      ],
+      "notes": "Read-only stdio MCP server scoped to a converted haparchida-cde-json output folder."
+    },
+    "haparchida-vectorpdf-json": {
+      "enabled": true,
+      "read_only": true,
+      "license": "Apache-2.0",
+      "optional_external": false,
+      "status": "available",
+      "command": "vectorpdf-json",
+      "args": [
+        "mcp",
+        "--out",
+        "${PROJECT_DIR}/vectorpdf_out",
+        "--history-dir",
+        "${PROJECT_DIR}/vectorpdf_history"
+      ],
+      "env": {},
+      "tools": [
+        "list_plans",
+        "get_plan_summary",
+        "query_legend",
+        "query_rooms",
+        "get_revision_timeline",
+        "diff_revisions"
+      ],
+      "notes": "Read-only stdio MCP server over converted vectorpdf.drawing/1 records and _history SQLite DB."
+    },
+    "haparchida-pdf-markdown": {
+      "enabled": false,
+      "read_only": false,
+      "license": "AGPL-3.0-only",
+      "optional_external": true,
+      "status": "available_optional",
+      "command": "${PYTHON}",
+      "args": [
+        "-m",
+        "pdf_markdown",
+        "mcp",
+        "--root",
+        "${PROJECT_DIR}/raw",
+        "--root",
+        "${PROJECT_DIR}/pdf_markdown_out"
+      ],
+      "env": {},
+      "tools": [
+        "inspect_pdf",
+        "convert_pdf",
+        "audit_output",
+        "get_document_record",
+        "get_page_text",
+        "check_correction",
+        "correct_page"
+      ],
+      "notes": "Optional external AGPL-3.0-only tool; disabled by default because it is separately licensed and includes the write tool convert_pdf. Enable explicitly with --include-pdf-markdown."
+    },
+    "haparchida-aec-orchestrator": {
+      "enabled": true,
+      "read_only": true,
+      "license": "Apache-2.0",
+      "optional_external": false,
+      "status": "available",
+      "requires_extra": "mcp",
+      "command": "haparchida-aec-orchestrator",
+      "args": [
+        "mcp",
+        "--project",
+        "${PROJECT_DIR}"
+      ],
+      "env": {},
+      "tools": [
+        "show_dashboard",
+        "get_status",
+        "list_open_questions",
+        "get_question",
+        "list_decisions",
+        "list_outputs",
+        "read_output",
+        "get_history",
+        "list_runs",
+        "get_run",
+        "get_entity",
+        "find_entities",
+        "trace_artifact",
+        "get_claims",
+        "query_issues",
+        "query_validations",
+        "get_decision_graph",
+        "search_claims",
+        "record_decision",
+        "run_converter"
+      ],
+      "app_only_tools": [
+        "dashboard_record_decision"
+      ],
+      "confirmed_tools": [
+        "record_decision",
+        "run_converter",
+        "dashboard_record_decision"
+      ],
+      "resources": [
+        "haparchida://status",
+        "haparchida://questions",
+        "haparchida://decisions",
+        "haparchida://series/{tool}/summary",
+        "haparchida://series/{tool}/file/{+path}",
+        "ui://haparchida/dashboard.html"
+      ],
+      "notes": "The haparchida inspector (MCP 2026-07-28, needs the extra 'mcp': pip install -e '.[mcp]' in the downloaded repository). Reads are read-only. record_decision and run_converter write only after the user confirms (input_required, or a Confirm click in the MCP App dashboard); they append to _orchestrator/decisions.jsonl and runs.jsonl. After the user runs sync, the registry query tools (get_entity, find_entities, trace_artifact, get_claims, query_issues, query_validations, get_decision_graph, search_claims) read _orchestrator/registry.json and _orchestrator/decision_graph.json."
+    }
+  },
+  "cli_only_tools": {
+    "haparchida-ifc-json": {
+      "license": "Apache-2.0",
+      "cli": "ifc-json",
+      "notes": "haparchida-ifc-json currently operates as a CLI converter without an MCP server; agents read its converted 00_manifest.json, *.compact.json, and Markdown Atlas directly."
+    }
+  }
+}

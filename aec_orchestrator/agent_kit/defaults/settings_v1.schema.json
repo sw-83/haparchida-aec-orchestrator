@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/sw-83/haparchida-aec-orchestrator/main/aec_orchestrator/agent_kit/defaults/settings_v1.schema.json",
+  "title": "haparchida LLM-neutral agent settings (haparchida.agent_settings/1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "kit_version",
+    "default_language",
+    "governance",
+    "workspace_layout",
+    "series",
+    "local_llm",
+    "hooks",
+    "mcp",
+    "agents",
+    "skills",
+    "workflows"
+  ],
+  "properties": {
+    "schema": {
+      "const": "haparchida.agent_settings/1"
+    },
+    "kit_version": {
+      "type": "string",
+      "pattern": "^.+"
+    },
+    "default_language": {
+      "type": "string",
+      "enum": [
+        "en"
+      ]
+    },
+    "governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "execution_mode",
+        "provenance_required",
+        "no_silent_overwrite",
+        "conflicts_require_human",
+        "privacy_guard",
+        "forbid_absolute_paths_in_cards",
+        "forbid_pii_in_cards",
+        "forbid_hand_edits_to_generated_files",
+        "forbid_editing_converter_kit_copies"
+      ],
+      "properties": {
+        "execution_mode": {
+          "type": "string",
+          "enum": [
+            "plan_first",
+            "direct"
+          ]
+        },
+        "provenance_required": {
+          "type": "boolean"
+        },
+        "no_silent_overwrite": {
+          "type": "boolean"
+        },
+        "conflicts_require_human": {
+          "type": "boolean"
+        },
+        "privacy_guard": {
+          "type": "boolean"
+        },
+        "forbid_absolute_paths_in_cards": {
+          "type": "boolean"
+        },
+        "forbid_pii_in_cards": {
+          "type": "boolean"
+        },
+        "forbid_hand_edits_to_generated_files": {
+          "type": "boolean"
+        },
+        "forbid_editing_converter_kit_copies": {
+          "type": "boolean"
+        }
+      }
+    },
+    "workspace_layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orchestrator_dir",
+        "raw_input_dir",
+        "outputs"
+      ],
+      "properties": {
+        "orchestrator_dir": {
+          "type": "string",
+          "pattern": "^.+"
+        },
+        "raw_input_dir": {
+          "type": "string",
+          "pattern": "^.+"
+        },
+        "outputs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^.+"
+          }
+        }
+      }
+    },
+    "series": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repo",
+          "cli",
+          "license",
+          "optional_external",
+          "role",
+          "input_extensions",
+          "card_support",
+          "mcp",
+          "default_flags"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "pattern": "^.+"
+          },
+          "cli": {
+            "type": "string",
+            "pattern": "^.+"
+          },
+          "invocation": {
+            "type": "string",
+            "enum": [
+              "cli",
+              "manual"
+            ]
+          },
+          "env_cmd": {
+            "type": "string",
+            "pattern": "^.+"
+          },
+          "license": {
+            "type": "string",
+            "pattern": "^.+"
+          },
+          "optional_external": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string",
+            "pattern": "^.+"
+          },
+          "input_extensions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^\\."
+            }
+          },
+          "pdf_content_kind": {
+            "type": "string",
+            "pattern": "^.+"
+          },
+          "card_support": {
+            "type": "string",
+            "pattern": "^.+"
+          },
+          "mcp": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "supported",
+              "read_only",
+              "default_enabled"
+            ],
+            "properties": {
+              "supported": {
+                "type": "boolean"
+              },
+              "read_only": {
+                "type": "boolean"
+              },
+              "default_enabled": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string",
+                "pattern": "^.+"
+              }
+            }
+          },
+          "default_flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "local_llm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "provider",
+        "loopback_only",
+        "allowed_hosts",
+        "temperature",
+        "proposals_only",
+        "env"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "off",
+            "lmstudio",
+            "ollama",
+            "openai"
+          ]
+        },
+        "loopback_only": {
+          "const": true
+        },
+        "allowed_hosts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "127.0.0.1",
+              "::1",
+              "localhost"
+            ]
+          }
+        },
+        "temperature": {
+          "const": 0
+        },
+        "proposals_only": {
+          "const": true
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "url",
+            "model",
+            "api_key"
+          ],
+          "properties": {
+            "url": {
+              "type": "string",
+              "pattern": "^.+"
+            },
+            "model": {
+              "type": "string",
+              "pattern": "^.+"
+            },
+            "api_key": {
+              "type": "string",
+              "pattern": "^.+"
+            }
+          }
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "manifest",
+        "fail_closed_on_privacy",
+        "fail_closed_on_non_loopback_llm",
+        "require_confirmation_on_destructive"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "manifest": {
+          "type": "string",
+          "pattern": "^.+"
+        },
+        "fail_closed_on_privacy": {
+          "type": "boolean"
+        },
+        "fail_closed_on_non_loopback_llm": {
+          "type": "boolean"
+        },
+        "require_confirmation_on_destructive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bundle",
+        "read_only_default",
+        "workspace_scoped_roots",
+        "include_optional_pdf_markdown"
+      ],
+      "properties": {
+        "bundle": {
+          "type": "string",
+          "pattern": "^.+"
+        },
+        "read_only_default": {
+          "type": "boolean"
+        },
+        "workspace_scoped_roots": {
+          "type": "boolean"
+        },
+        "include_optional_pdf_markdown": {
+          "type": "boolean"
+        },
+        "include_planned_orchestrator_mcp": {
+          "type": "boolean",
+          "description": "Deprecated (2026-12-11): the hub inspector MCP server is now enabled by default. Accepted for older settings files."
+        },
+        "hub": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The haparchida inspector (hub MCP server).",
+          "properties": {
+            "allow_runs": {
+              "type": "boolean",
+              "description": "Allow run_converter (always after the user confirms). Default true."
+            },
+            "confirm": {
+              "const": true,
+              "description": "Decisions and runs always need the user's confirmation; this cannot be switched off."
+            }
+          }
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^.+"
+      }
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^.+"
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^.+"
+      }
+    }
+  }
+}
