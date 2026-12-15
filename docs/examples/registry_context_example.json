@@ -1,0 +1,43 @@
+{
+  "schema": "haparchida.registry/1",
+  "producer": {
+    "tool": "haparchida-aec-orchestrator",
+    "version": "0.1.0",
+    "schema": "haparchida.registry/1",
+    "generated_at": "2026-11-18T12:00:00Z"
+  },
+  "entities": [
+    {
+      "key": "container:PRJ01-ARC-B1-01-DR-A-0101",
+      "type": "container",
+      "resolved": {
+        "status": {"value": "published", "state": "agreed", "confidence": "high", "claims": ["clm_01"]},
+        "suitability": {"value": "A1", "state": "single_source", "confidence": "high", "claims": ["clm_02"]},
+        "phase": {"value": "Construction", "state": "single_source", "confidence": "high", "claims": ["clm_03"]},
+        "discipline": {"value": "architecture", "state": "agreed", "confidence": "high", "claims": ["clm_04"]},
+        "level_code": {"value": "01", "state": "agreed", "confidence": "medium", "claims": ["clm_05"]}
+      },
+      "links": [
+        {
+          "card_id": "card_0123456789abcdef",
+          "tool": "haparchida-vectorpdf-json",
+          "filename": "PRJ01-ARC-B1-01-DR-A-0101_C01.pdf",
+          "subject_ref": "doc",
+          "revision": "C01",
+          "tier": "T1_sha256",
+          "confidence": "exact"
+        }
+      ],
+      "revisions": ["revision:PRJ01-ARC-B1-01-DR-A-0101/C01"]
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "Q-1a2b3c4d",
+      "kind": "registry_conflict",
+      "subject": "container:PRJ01-ARC-B1-01-DR-A-0101",
+      "key": "revision",
+      "options": [{"value": "C01", "label": "C01"}, {"value": "C02", "label": "C02"}]
+    }
+  ]
+}

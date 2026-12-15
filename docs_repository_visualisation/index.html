@@ -1,0 +1,1191 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>haparchida AEC Data-Package Series — Structure &amp; 6-Repository Static Analysis</title>
+<link rel="stylesheet" href="_shared/series_viz.css">
+</head>
+<body>
+<script src="_shared/lib/three.min.js"></script>
+<script src="data/series_analysis.js"></script>
+<script>
+(function () {
+  "use strict";
+  const VIZ = window.HAPARCHIDA_SERIES_DATA;
+  if (!VIZ || !VIZ.section1 || !VIZ.section2) {
+    document.body.innerHTML = "<p style='padding:24px;font-family:monospace'>Missing data/series_analysis.js.</p>";
+    return;
+  }
+
+  const S1 = VIZ.section1;
+  const DIAG = VIZ.section2;
+  const REPOS = VIZ.series_repos || [];
+  const SUM = DIAG.summary;
+
+  const THEME_KEY = "haparchida-series-viz-theme";
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "light") document.documentElement.dataset.theme = saved;
+  } catch (e) {}
+
+  const isDark = () => (document.documentElement.dataset.theme || "light") === "dark";
+  const tok = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const roleColor = (r) => tok("--role-" + (r || "external")) || "#64748b";
+  const slotColor = (slot) => tok("--series-" + (((slot || 0) % 8) + 1)) || "#0891b2";
+  const modHex = (m) => slotColor(m.slot);
+  const dotColor = (d) => ({ cyan: tok("--role-frontend"), emerald: tok("--role-backend"), violet: tok("--role-database"), rose: tok("--role-security"), orange: tok("--role-messagebus"), amber: tok("--role-cloud") }[d] || tok("--role-frontend"));
+  const seeded = (seed) => {
+    let s = (seed * 1664525 + 1013904223) >>> 0;
+    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  };
+  const hasWebGL = () => {
+    if (!window.THREE) return false;
+    try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl")); } catch (e) { return false; }
+  };
+  const WEBGL_OK = hasWebGL();
+  let liveMotion = false;
+
+  const container = document.createElement("div");
+  container.className = "container";
+  container.innerHTML = `
+    <div class="top-bar">
+      <header class="title-block">
+        <div class="title-row">
+          <span class="status-dot" aria-hidden="true"></span>
+          <h1>haparchida AEC Data-Package Series</h1>
+          <span class="kit-pill">haparchida.card/1 · ${esc(SUM.kit_pin_hash)}</span>
+        </div>
+        <p class="subtitle">${SUM.repos} repositories analyzed together · ${SUM.modules} modules · ${SUM.files} source files · ${SUM.functions.toLocaleString()} functions/subs · ${SUM.loc.toLocaleString()} LOC</p>
+      </header>
+      <div class="toolbar" role="toolbar" aria-label="View controls">
+        <button class="tb-btn" id="theme-btn" title="Switch light / dark">${isDark() ? "◐ Dark" : "☀ Light"}</button>
+        <button class="tb-btn" id="motion-btn" aria-pressed="false" title="Toggle live pulse & 3D rotation">Still</button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <button class="tb-btn" id="exp-svg" title="Download Section 1 SVG">SVG</button>
+        <button class="tb-btn" id="exp-png" title="Download 2D Star Map PNG">PNG</button>
+        <button class="tb-btn" id="exp-json" title="Download Unified 6-Repo Analysis JSON">Analysis JSON</button>
+        <span class="tb-sep" aria-hidden="true"></span>
+        <a class="tb-link" href="../docs/how-it-works.md">How It Works</a>
+        <a class="tb-link" href="../docs/standards-and-testing.md">EU Standards</a>
+        <a class="tb-link" href="README.md">Guide</a>
+      </div>
+    </div>
+
+    <nav class="sec-jump" aria-label="Sections">
+      <a class="sec-pill" href="#section-structure"><span class="num">1</span>Understand Repository &amp; Series Structure</a>
+      <a class="sec-pill" href="#section-diagnosis"><span class="num">2</span>Diagnose Whole Series (${SUM.repos} Repos) — 2D Star Map &amp; 3D Data-Flow Layers</a>
+    </nav>
+
+    <!-- SECTION 1: REPOSITORY & SERIES STRUCTURE -->
+    <section class="analysis-section" id="section-structure">
+      <div class="sec-head">
+        <div class="sec-kicker">SECTION 1 · SYSTEM STRUCTURE</div>
+        <h2>Repository Structure &amp; Series of Repositories</h2>
+        <p class="sec-desc">Source-backed map of how <code>haparchida-aec-orchestrator</code> coordinates all ${SUM.repos} repositories via <code>haparchida.card/1</code> (${esc(SUM.kit_pin_hash)}). Click any component to inspect upstream and downstream reach.</p>
+      </div>
+
+      <div class="views-bar">
+        <div class="views-options" role="tablist" aria-label="Structure views">
+          <button class="view-tab s1-tab" data-s1="series" aria-selected="true">Series Architecture (${SUM.repos} Repos)</button>
+          <button class="view-tab s1-tab" data-s1="hub" aria-selected="false">Hub Internal Modules (8)</button>
+          <button class="view-tab s1-tab" data-s1="dataflow" aria-selected="false">Pipeline Data-Flow</button>
+          <button class="view-tab s1-tab" data-s1="sequence" aria-selected="false">Workflow Sequences (W1–W3)</button>
+        </div>
+        <select id="s1-trace-pick" class="trace-select" hidden aria-label="Select workflow sequence"></select>
+      </div>
+
+      <div class="stage-box">
+        <div class="stage-head">
+          <div>
+            <h3 id="s1-title"></h3>
+            <div class="stage-sub" id="s1-sub"></div>
+          </div>
+          <label class="search-wrap" title="Filter components">
+            <input id="s1-search" type="search" placeholder="Filter components…" autocomplete="off">
+            <kbd>S</kbd>
+          </label>
+        </div>
+        <div class="stage-shell" id="s1-shell" data-panel="open">
+          <div class="viewport svg-mode" id="s1-vp"></div>
+          <div class="canvas-dock" role="group" aria-label="Section 1 zoom controls">
+            <button type="button" id="s1-zout" title="Zoom out">−</button>
+            <button type="button" id="s1-zfit" title="Fit to width">Fit</button>
+            <button type="button" id="s1-zin" title="Zoom in">+</button>
+            <button type="button" id="s1-ptog" aria-pressed="true" title="Toggle inspector panel">Details</button>
+          </div>
+          <aside class="side-panel" id="s1-panel" aria-label="Component details"></aside>
+        </div>
+        <div class="legend-bar" id="s1-legend"></div>
+      </div>
+
+      <div class="cards-grid" id="s1-cards"></div>
+      <div class="repo-strip" id="s1-repos"></div>
+    </section>
+
+    <!-- SECTION 2: UNIFIED 6-REPO STATIC CODE ANALYSIS -->
+    <section class="analysis-section" id="section-diagnosis">
+      <div class="sec-head">
+        <div class="sec-kicker">SECTION 2 · UNIFIED ${SUM.repos}-REPOSITORY STATIC ANALYSIS</div>
+        <h2>2D Dependency Star Map &amp; 3D Data-Flow Layers (L0–L6)</h2>
+        <p class="sec-desc">Real static Python AST + VBA analysis across all ${SUM.repos} <code>haparchida-*</code> repositories: ${SUM.modules} modules, ${SUM.files} files, ${SUM.functions.toLocaleString()} functions/subs, ${SUM.loc.toLocaleString()} LOC, ${SUM.internal_imports} internal imports, ${SUM.contract_bridges} cross-repo bridges, ${SUM.cross_repo_violations} zero-import violations, <code>KIT.sha256</code> ${SUM.kit_pin_matched}/${SUM.kit_pin_total} (${esc(SUM.kit_pin_hash)}).</p>
+      </div>
+
+      <div class="views-bar">
+        <div class="views-options" role="tablist" aria-label="Analysis views">
+          <button class="view-tab s2-tab" data-s2="split" aria-selected="true">2D Star Map | 3D Data-Flow Layers</button>
+          <button class="view-tab s2-tab" data-s2="atlas2d" aria-selected="false">2D Dependency Star Map</button>
+          <button class="view-tab s2-tab" data-s2="atlas3d" aria-selected="false">3D Data-Flow Layers (L0–L6)</button>
+          <button class="view-tab s2-tab" data-s2="files" aria-selected="false">All Series Files (${SUM.files})</button>
+        </div>
+      </div>
+
+      <div class="repo-filter-bar" id="s2-repo-filters" role="group" aria-label="Filter by repository"></div>
+
+      <div class="stage-box">
+        <div class="stage-head">
+          <div>
+            <h3 id="s2-title">2D Dependency Star Map &amp; 3D Data-Flow Layers (All ${SUM.repos} Repos)</h3>
+            <div class="stage-sub" id="s2-sub">Trunk: ${esc(SUM.trunk_name)} (L0) · ${SUM.modules} modules · ${SUM.warnings} warning(s) · ${SUM.infos} info · Click any module, file spike, or layer badge</div>
+          </div>
+          <label class="search-wrap" title="Filter modules, files, or findings (press /)">
+            <input id="s2-search" type="search" placeholder="Filter all 6 repos…" autocomplete="off">
+            <kbd>/</kbd>
+          </label>
+        </div>
+        <div class="stage-shell" id="s2-shell" data-panel="open">
+          <div class="viewport" id="s2-vp">
+            <div class="diag-split" id="diag-split">
+              <div class="diag-pane" id="pane-2d">
+                <span class="pane-tag">2D Dependency Star Map · Radial Ring (${SUM.repos} Repos)</span>
+                <canvas id="cv-2d"></canvas>
+                <div class="stage-tip" id="tip-2d" hidden></div>
+                <div class="stage-hint">Drag pan · scroll zoom · outward spikes = files · solid = imports · dashed cyan = cross-repo bridges</div>
+              </div>
+              <div class="diag-pane dark3d" id="pane-3d">
+                <span class="pane-tag">3D Data-Flow Layers (L0–L6) · Stacked Repository Strata</span>
+                <div id="host-3d" style="position:absolute;inset:0"></div>
+                <div class="labels-layer" id="lbls-3d"></div>
+                <div class="stage-tip" id="tip-3d" hidden></div>
+                <div class="stage-hint">Drag orbit 360° · scroll zoom · L0 contract base → L6 opt-in top · click any layer badge</div>
+              </div>
+            </div>
+            <div class="files-pane" id="pane-files" hidden></div>
+          </div>
+          <div class="canvas-dock" role="group" aria-label="Section 2 controls">
+            <button type="button" id="s2-reset" title="Reset 2D & 3D views">Reset</button>
+            <button type="button" id="s2-clear" title="Clear selection and repo filter">Clear</button>
+            <button type="button" id="s2-ptog" aria-pressed="true" title="Toggle Analysis Workbench">Workbench</button>
+          </div>
+          <aside class="side-panel" id="s2-workbench" aria-label="Static Analysis Workbench"></aside>
+        </div>
+        <div class="legend-bar">
+          <span class="legend-item"><span class="dot" style="background:#f7e6ea;border:1px solid #94a3b8"></span>Function/Sub point (clean)</span>
+          <span class="legend-item"><span class="dot" style="background:#ff8fb1"></span>Info finding (CC 15–24)</span>
+          <span class="legend-item"><span class="dot" style="background:#ff3b6b"></span>Warning finding (CC ≥ 25)</span>
+          <span class="legend-item"><span class="dot" style="background:#22d3ee"></span>Cross-repo card / handoff bridge (0 code import)</span>
+          <span class="legend-item"><span class="dot" style="background:#d97706"></span>Hotspot file spike</span>
+        </div>
+      </div>
+
+      <div class="cards-grid">
+        <article class="insight-card">
+          <h3><span class="dot" style="background:var(--role-frontend)"></span>2D Dependency Star Map (Radial Ring)</h3>
+          <ul>
+            <li>All ${SUM.modules} modules sit around one ring grouped into ${SUM.repos} colour-coded repository sectors (<code>L0</code>–<code>L6</code>)</li>
+            <li>Outward spikes radiate freely into open space for all ${SUM.files} real source files (amber tips = warnings)</li>
+            <li>Solid interior curves = internal imports; dashed cyan arcs = cross-repo contract/handoff bridges</li>
+          </ul>
+        </article>
+        <article class="insight-card">
+          <h3><span class="dot" style="background:var(--role-database)"></span>3D Data-Flow Layers (L0–L6)</h3>
+          <ul>
+            <li>Every repository rises on its own horizontal 3D orbital plane from <code>L0</code> (base contract) to <code>L6</code> (top opt-in)</li>
+            <li>Vertical cyan threads trace zero-import data flows descending into <code>L1 hub/adapters</code> &amp; <code>L0 hub/contract</code></li>
+            <li>All ${SUM.functions.toLocaleString()} real functions/subs render as additive points + LOC haze</li>
+          </ul>
+        </article>
+        <article class="insight-card">
+          <h3><span class="dot" style="background:var(--role-backend)"></span>Series-Wide Architectural Health</h3>
+          <ul>
+            <li><strong>${SUM.cross_repo_violations}</strong> cross-repo Python imports across all 5 packages (zero-import boundary verified)</li>
+            <li><strong>${SUM.kit_pin_matched}/${SUM.kit_pin_total}</strong> core repos match byte-identical <code>KIT.sha256</code> (<code>${esc(SUM.kit_pin_hash)}</code>)</li>
+            <li>${SUM.file_cycles} file cycle(s) · ${SUM.module_cycles} module cycle(s) · ${SUM.warnings} warn / ${SUM.infos} info findings</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <div>
+        Citation: visualisation methodology inspired by
+        <a href="https://github.com/tt-a1i/archify" target="_blank" rel="noopener noreferrer">Archify (tt-a1i/archify)</a> (Apache-2.0);
+        3D WebGL layers rendered with <a href="https://github.com/mrdoob/three.js" target="_blank" rel="noopener noreferrer">Three.js</a> (MIT).
+      </div>
+      <span class="offline-badge">
+        <span class="dot" style="background:var(--role-backend)"></span>
+        Offline · Unified ${SUM.repos}-Repo Static Analysis · file:// Safe
+      </span>
+    </footer>
+  `;
+  document.body.appendChild(container);
+
+  // =========================================================================
+  // SECTION 1: INTERACTIVE SVG RENDERER (Fits cleanly inside 1440x900)
+  // =========================================================================
+  let s1Mode = "series";
+  let s1TraceIdx = 0;
+  let s1Selected = null;
+  let s1Query = "";
+  let s1Zoom = 1; // 1 = responsive Fit-to-Width; != 1 = explicit scale
+  let s1Graph = { nodes: new Map(), edges: [] };
+
+  const s1TracePick = document.getElementById("s1-trace-pick");
+  (S1.sequence.traces || []).forEach((tr, i) => {
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = tr.title;
+    s1TracePick.appendChild(opt);
+  });
+  s1TracePick.addEventListener("change", () => { s1TraceIdx = parseInt(s1TracePick.value, 10) || 0; s1Selected = null; renderSection1(); });
+
+  document.getElementById("s1-repos").innerHTML = REPOS.map((r) => `
+    <div class="repo-card" data-jump-repo="${esc(r.short)}" title="Click to focus ${esc(r.repo)} in Section 2">
+      <div class="r-top"><b><span class="dot" style="background:${slotColor(r.slot)};margin-right:6px"></span>${esc(r.repo)}</b><span class="r-badge">${esc(r.badge)}</span></div>
+      <div class="r-meta">${r.files} ${r.lang === "vba" ? ".bas" : ".py"} · ${r.modules} mod · ${r.functions} fn · ${r.loc.toLocaleString()} LOC · ${r.warnings}W/${r.infos}I</div>
+      <p>${esc(r.desc)}</p>
+    </div>
+  `).join("");
+  document.querySelectorAll("[data-jump-repo]").forEach((el) => el.addEventListener("click", () => {
+    setRepoFilter(el.dataset.jumpRepo);
+    document.getElementById("section-diagnosis").scrollIntoView({ behavior: "smooth" });
+  }));
+
+  function s1EdgeColor(v) {
+    if (v === "emphasis") return tok("--role-backend") || "#059669";
+    if (v === "security") return tok("--role-security") || "#e11d48";
+    if (v === "dashed") return tok("--role-database") || "#7c3aed";
+    return tok("--muted") || "#64748b";
+  }
+
+  function renderArchSvg(spec) {
+    const comps = spec.components || [];
+    const conns = spec.connections || [];
+    const bounds = spec.boundaries || [];
+    const nodes = new Map(comps.map((c) => [c.id, c]));
+    s1Graph = { nodes, edges: conns };
+
+    const W = 1295, H = 520;
+    const bg = tok("--panel") || "#ffffff";
+    const grid = tok("--border") || "#cbd5e1";
+    const ink = tok("--text") || "#0f172a";
+    const muted = tok("--muted") || "#475569";
+
+    let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" class="${liveMotion ? "motion-live" : ""}">`;
+    out += `<defs><marker id="s1-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="${muted}"/></marker></defs>`;
+    out += `<rect width="${W}" height="${H}" fill="${bg}"/>`;
+
+    bounds.forEach((b) => {
+      const members = (b.wraps || []).map((id) => nodes.get(id)).filter(Boolean);
+      if (!members.length) return;
+      const x0 = Math.min(...members.map((m) => m.pos[0])) - 16;
+      const y0 = Math.min(...members.map((m) => m.pos[1])) - 30;
+      const x1 = Math.max(...members.map((m) => m.pos[0] + m.size[0])) + 16;
+      const y1 = Math.max(...members.map((m) => m.pos[1] + m.size[1])) + 16;
+      out += `<g class="boundary-g"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="11" fill="none" stroke="${grid}" stroke-width="1.2" stroke-dasharray="5 4"/>` +
+             `<text x="${x0 + 10}" y="${y0 + 18}" fill="${muted}" font-size="10.5" font-weight="700">${esc(b.label)}</text></g>`;
+    });
+
+    conns.forEach((e) => {
+      const a = nodes.get(e.from), b = nodes.get(e.to);
+      if (!a || !b) return;
+      const ax = a.pos[0] + a.size[0] / 2, ay = a.pos[1] + a.size[1] / 2;
+      const bx = b.pos[0] + b.size[0] / 2, by = b.pos[1] + b.size[1] / 2;
+      let x1 = ax, y1 = ay, x2 = bx, y2 = by;
+      if (Math.abs(bx - ax) >= Math.abs(by - ay)) {
+        x1 = bx >= ax ? a.pos[0] + a.size[0] : a.pos[0];
+        x2 = bx >= ax ? b.pos[0] : b.pos[0] + b.size[0];
+      } else {
+        y1 = by >= ay ? a.pos[1] + a.size[1] : a.pos[1];
+        y2 = by >= ay ? b.pos[1] : b.pos[1] + b.size[1];
+      }
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      const col = s1EdgeColor(e.variant);
+      const dash = e.variant === "dashed" ? ' stroke-dasharray="5 4"' : "";
+      out += `<g class="edge-g" data-from="${esc(e.from)}" data-to="${esc(e.to)}">` +
+             `<path class="edge-path" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${e.variant === "emphasis" ? 1.9 : 1.4}"${dash} marker-end="url(#s1-arr)"/>` +
+             (e.label ? `<rect x="${mx - e.label.length * 3.1 - 5}" y="${my - 8.5}" width="${e.label.length * 6.2 + 10}" height="15" rx="4" fill="${bg}" opacity="0.94"/><text x="${mx}" y="${my + 2.5}" text-anchor="middle" fill="${muted}" font-size="9.5">${esc(e.label)}</text>` : "") +
+             `</g>`;
+    });
+
+    comps.forEach((c) => {
+      const [x, y] = c.pos, [w, h] = c.size;
+      const col = roleColor(c.type);
+      out += `<g class="node-g" data-id="${esc(c.id)}">` +
+             `<rect class="card" x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${bg}" stroke="${col}" stroke-width="1.5"/>` +
+             `<rect x="${x}" y="${y}" width="5" height="${h}" rx="2" fill="${col}"/>` +
+             `<text x="${x + 14}" y="${y + 25}" fill="${ink}" font-size="12" font-weight="700">${esc(c.label)}</text>` +
+             `<text x="${x + 14}" y="${y + 44}" fill="${muted}" font-size="10">${esc(c.sublabel || "")}</text>` +
+             `</g>`;
+    });
+
+    out += `</svg>`;
+    return out;
+  }
+
+  function renderDataflowSvg(spec) {
+    const stages = spec.stages || [];
+    const flows = spec.flows || [];
+    const W = 1280, H = 470;
+    const bg = tok("--panel") || "#ffffff";
+    const grid = tok("--border") || "#cbd5e1";
+    const ink = tok("--text") || "#0f172a";
+    const muted = tok("--muted") || "#475569";
+    const nodes = new Map();
+    const colW = 272, gapX = 40, startX = 36;
+
+    let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" class="${liveMotion ? "motion-live" : ""}">`;
+    out += `<defs><marker id="s1-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="${muted}"/></marker></defs>`;
+    out += `<rect width="${W}" height="${H}" fill="${bg}"/>`;
+
+    stages.forEach((st, si) => {
+      const sx = startX + si * (colW + gapX);
+      out += `<rect x="${sx}" y="22" width="${colW}" height="${H - 44}" rx="11" fill="none" stroke="${grid}" stroke-dasharray="5 4"/>`;
+      out += `<text x="${sx + 12}" y="44" fill="${muted}" font-size="11" font-weight="700">${esc(st.label)}</text>`;
+      st.nodes.forEach((n, ni) => {
+        const ny = 68 + ni * 94;
+        nodes.set(n.id, Object.assign({}, n, { pos: [sx + 14, ny], size: [colW - 28, 68] }));
+      });
+    });
+
+    s1Graph = { nodes, edges: flows };
+    flows.forEach((f) => {
+      const a = nodes.get(f.from), b = nodes.get(f.to);
+      if (!a || !b) return;
+      const x1 = a.pos[0] + a.size[0], y1 = a.pos[1] + a.size[1] / 2;
+      const x2 = b.pos[0], y2 = b.pos[1] + b.size[1] / 2;
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      const col = s1EdgeColor(f.variant);
+      const dash = f.variant === "dashed" ? ' stroke-dasharray="5 4"' : "";
+      out += `<g class="edge-g" data-from="${esc(f.from)}" data-to="${esc(f.to)}">` +
+             `<path class="edge-path" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${f.variant === "emphasis" ? 1.9 : 1.4}"${dash} marker-end="url(#s1-arr)"/>` +
+             `<text x="${mx}" y="${my - 4}" text-anchor="middle" fill="${muted}" font-size="9">${esc(f.label || "")}</text></g>`;
+    });
+
+    nodes.forEach((c) => {
+      const [x, y] = c.pos, [w, h] = c.size;
+      const col = roleColor(c.type);
+      out += `<g class="node-g" data-id="${esc(c.id)}">` +
+             `<rect class="card" x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${bg}" stroke="${col}" stroke-width="1.5"/>` +
+             `<text x="${x + 12}" y="${y + 27}" fill="${ink}" font-size="11.5" font-weight="700">${esc(c.label)}</text>` +
+             `<text x="${x + 12}" y="${y + 46}" fill="${muted}" font-size="9.5">${esc(c.sublabel || "")}</text></g>`;
+    });
+    out += `</svg>`;
+    return out;
+  }
+
+  function renderSequenceSvg(spec) {
+    const parts = spec.participants || [];
+    const tr = (spec.traces || [])[s1TraceIdx] || { messages: [] };
+    const msgs = tr.messages || [];
+    const W = 1240, H = Math.max(400, 145 + msgs.length * 64);
+    const bg = tok("--panel") || "#ffffff";
+    const grid = tok("--border") || "#cbd5e1";
+    const ink = tok("--text") || "#0f172a";
+    const muted = tok("--muted") || "#475569";
+    const stepX = (W - 180) / Math.max(1, parts.length - 1);
+    const px = new Map(), nodes = new Map();
+
+    let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" class="${liveMotion ? "motion-live" : ""}">`;
+    out += `<defs><marker id="s1-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="${muted}"/></marker></defs>`;
+    out += `<rect width="${W}" height="${H}" fill="${bg}"/>`;
+
+    parts.forEach((p, i) => {
+      const cx = 90 + i * stepX;
+      px.set(p.id, cx);
+      nodes.set(p.id, p);
+      const col = roleColor(p.type);
+      out += `<line x1="${cx}" y1="74" x2="${cx}" y2="${H - 26}" stroke="${grid}" stroke-dasharray="4 4"/>`;
+      out += `<g class="node-g" data-id="${esc(p.id)}">` +
+             `<rect class="card" x="${cx - 82}" y="26" width="164" height="44" rx="8" fill="${bg}" stroke="${col}" stroke-width="1.5"/>` +
+             `<text x="${cx}" y="52" text-anchor="middle" fill="${ink}" font-size="11" font-weight="700">${esc(p.label)}</text></g>`;
+    });
+
+    s1Graph = { nodes, edges: msgs };
+    msgs.forEach((m, i) => {
+      const x1 = px.get(m.from), x2 = px.get(m.to);
+      if (x1 == null || x2 == null) return;
+      const y = 114 + i * 62;
+      const col = s1EdgeColor(m.variant);
+      const mid = (x1 + x2) / 2;
+      out += `<g class="edge-g" data-from="${esc(m.from)}" data-to="${esc(m.to)}">` +
+             `<path class="edge-path" d="M${x1},${y} L${x2},${y}" fill="none" stroke="${col}" stroke-width="1.8" marker-end="url(#s1-arr)"/>` +
+             `<text x="${mid}" y="${y - 9}" text-anchor="middle" fill="${ink}" font-size="10.5" font-weight="600">${i + 1}. ${esc(m.label)}</text>` +
+             `<text x="${mid}" y="${y + 14}" text-anchor="middle" fill="${muted}" font-size="9.5">${esc(m.detail || "")}</text></g>`;
+    });
+    out += `</svg>`;
+    return out;
+  }
+
+  function applyS1Focus() {
+    const vp = document.getElementById("s1-vp");
+    const q = s1Query;
+    const hit = new Set();
+    if (s1Selected) {
+      hit.add(s1Selected);
+      s1Graph.edges.forEach((e) => { if (e.from === s1Selected || e.to === s1Selected) { hit.add(e.from); hit.add(e.to); } });
+    }
+    vp.querySelectorAll(".node-g").forEach((g) => {
+      const id = g.dataset.id;
+      const n = s1Graph.nodes.get(id) || {};
+      const matchQ = !q || (n.label || "").toLowerCase().includes(q) || (n.sublabel || "").toLowerCase().includes(q) || id.toLowerCase().includes(q);
+      g.classList.toggle("dim", (s1Selected && !hit.has(id)) || !matchQ);
+      g.classList.toggle("selected", id === s1Selected);
+    });
+    vp.querySelectorAll(".edge-g").forEach((g) => {
+      g.classList.toggle("dim", !(!s1Selected || g.dataset.from === s1Selected || g.dataset.to === s1Selected));
+    });
+  }
+
+  function renderS1Panel() {
+    const p = document.getElementById("s1-panel");
+    if (!s1Selected || !s1Graph.nodes.has(s1Selected)) {
+      const items = Array.from(s1Graph.nodes.values());
+      p.innerHTML = `<div class="eyebrow">Component Inspector · Reach Explorer</div>
+        <h3>${items.length} Components Mapped</h3>
+        <p class="explain">Click any component on the diagram or below to trace upstream inputs and downstream reach across all ${SUM.repos} repositories.</p>
+        <h4>Components</h4>
+        <div class="chips">${items.map((n) => `<button type="button" class="chip" data-pick="${esc(n.id)}"><span class="dot" style="background:${roleColor(n.type)}"></span>${esc(n.label)}</button>`).join("")}</div>`;
+      p.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { s1Selected = b.dataset.pick; applyS1Focus(); renderS1Panel(); }));
+      return;
+    }
+    const item = s1Graph.nodes.get(s1Selected);
+    const col = roleColor(item.type);
+    const up = s1Graph.edges.filter((e) => e.to === s1Selected);
+    const dn = s1Graph.edges.filter((e) => e.from === s1Selected);
+    p.innerHTML = `<div class="eyebrow"><button type="button" class="tb-btn" id="s1-back" style="padding:2px 8px;height:1.55rem">← All Components</button></div>
+      <h3>${esc(item.label)}</h3>
+      <span class="role-pill" style="color:${col};border-color:${col}">${esc(item.type || "component")}</span>
+      <p class="explain">${esc(item.explanation || item.sublabel || "")}</p>
+      ${item.source_path ? `<h4>Source Path</h4><ul class="plist"><li><span>${esc(item.source_path)}</span></li></ul>` : ""}
+      ${up.length ? `<h4>Upstream (${up.length})</h4><ul class="plist">${up.map((e) => `<li class="clickable" data-jump="${esc(e.from)}"><span>← ${esc((s1Graph.nodes.get(e.from) || {}).label || e.from)}</span><span class="meta">${esc(e.label || "")}</span></li>`).join("")}</ul>` : ""}
+      ${dn.length ? `<h4>Downstream (${dn.length})</h4><ul class="plist">${dn.map((e) => `<li class="clickable" data-jump="${esc(e.to)}"><span>→ ${esc((s1Graph.nodes.get(e.to) || {}).label || e.to)}</span><span class="meta">${esc(e.label || "")}</span></li>`).join("")}</ul>` : ""}`;
+    p.querySelector("#s1-back").addEventListener("click", () => { s1Selected = null; applyS1Focus(); renderS1Panel(); });
+    p.querySelectorAll("[data-jump]").forEach((li) => li.addEventListener("click", () => { s1Selected = li.dataset.jump; applyS1Focus(); renderS1Panel(); }));
+  }
+
+  function applyS1Zoom(z) {
+    s1Zoom = Math.round(Math.min(2.0, Math.max(0.6, z)) * 100) / 100;
+    const svg = document.querySelector("#s1-vp svg");
+    if (!svg) return;
+    if (s1Zoom === 1) {
+      svg.style.width = "100%";
+      svg.style.height = "auto";
+    } else {
+      const vb = svg.viewBox.baseVal;
+      svg.style.width = Math.round(vb.width * s1Zoom) + "px";
+      svg.style.height = Math.round(vb.height * s1Zoom) + "px";
+    }
+  }
+
+  function renderSection1() {
+    const spec = S1[s1Mode] || S1.series;
+    document.querySelectorAll(".s1-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.s1 === s1Mode)));
+    s1TracePick.hidden = s1Mode !== "sequence";
+    document.getElementById("s1-title").textContent = spec.meta.title;
+    document.getElementById("s1-sub").textContent = s1Mode === "sequence" ? ((spec.traces[s1TraceIdx] || {}).summary || spec.meta.subtitle) : spec.meta.subtitle;
+
+    const vp = document.getElementById("s1-vp");
+    if (s1Mode === "dataflow") vp.innerHTML = renderDataflowSvg(spec);
+    else if (s1Mode === "sequence") vp.innerHTML = renderSequenceSvg(spec);
+    else vp.innerHTML = renderArchSvg(spec);
+
+    vp.querySelectorAll(".node-g").forEach((g) => g.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      s1Selected = s1Selected === g.dataset.id ? null : g.dataset.id;
+      applyS1Focus();
+      renderS1Panel();
+    }));
+    vp.onclick = () => { if (s1Selected) { s1Selected = null; applyS1Focus(); renderS1Panel(); } };
+
+    document.getElementById("s1-legend").innerHTML = [
+      [tok("--role-frontend"), "Hub / Entry"],
+      [tok("--role-backend"), "Core Converters"],
+      [tok("--role-database"), "Contract Kit (haparchida.card/1)"],
+      [tok("--role-messagebus"), "Agent Kit / Sync"],
+      [tok("--role-cloud"), "ICDD / BOT / Bench"],
+      [tok("--role-security"), "Local AI / Human Authority"],
+      [tok("--role-external"), "Optional External Tools"],
+    ].map(([c, l]) => `<span class="legend-item"><span class="dot" style="background:${c}"></span>${esc(l)}</span>`).join("");
+
+    document.getElementById("s1-cards").innerHTML = (spec.cards || []).map((c) => `
+      <article class="insight-card">
+        <h3><span class="dot" style="background:${dotColor(c.dot)}"></span>${esc(c.title)}</h3>
+        <ul>${(c.items || []).map((it) => `<li>${esc(it)}</li>`).join("")}</ul>
+      </article>`).join("");
+
+    applyS1Zoom(1);
+    applyS1Focus();
+    renderS1Panel();
+  }
+
+  document.querySelectorAll(".s1-tab").forEach((b) => b.addEventListener("click", () => { s1Mode = b.dataset.s1; s1Selected = null; renderSection1(); }));
+  document.getElementById("s1-zin").addEventListener("click", () => applyS1Zoom(s1Zoom + 0.16));
+  document.getElementById("s1-zout").addEventListener("click", () => applyS1Zoom(s1Zoom - 0.16));
+  document.getElementById("s1-zfit").addEventListener("click", () => applyS1Zoom(1));
+  document.getElementById("s1-search").addEventListener("input", (e) => { s1Query = e.target.value.trim().toLowerCase(); applyS1Focus(); });
+  document.getElementById("s1-ptog").addEventListener("click", (e) => {
+    const sh = document.getElementById("s1-shell");
+    const open = sh.dataset.panel !== "open";
+    sh.dataset.panel = open ? "open" : "closed";
+    e.currentTarget.setAttribute("aria-pressed", String(open));
+  });
+
+  // =========================================================================
+  // SECTION 2: UNIFIED 6-REPO STATIC ANALYSIS (2D Star Map + 3D Layers L0-L6)
+  // =========================================================================
+  const MODS = DIAG.modules;
+  const FLOW_LEVELS = DIAG.flow_levels || [];
+  const FILES = DIAG.files;
+  const FUNCS = DIAG.functions;
+  const MEDGES = DIAG.edges;
+  const FINDINGS = DIAG.findings;
+
+  const filesByMod = MODS.map(() => []);
+  FILES.forEach((f, i) => { if (filesByMod[f[1]]) filesByMod[f[1]].push(i); });
+  const modsByLevel = new Map();
+  MODS.forEach((m) => {
+    const lv = m.flow_level != null ? m.flow_level : 1;
+    if (!modsByLevel.has(lv)) modsByLevel.set(lv, []);
+    modsByLevel.get(lv).push(m.idx);
+  });
+
+  let s2View = "split";
+  let repoFilter = "all";
+  let selMod = null;
+  let selFindingId = null;
+  let findingFilter = "all";
+  let s2Query = "";
+  let drawStarMapFn = null, sync3DFn = null, reset2DFn = null, reset3DFn = null;
+
+  const rfBar = document.getElementById("s2-repo-filters");
+  rfBar.innerHTML =
+    `<button type="button" class="repo-pill" data-rf="all" aria-pressed="true"><span class="dot" style="background:var(--role-frontend)"></span>All L0–L6 (${SUM.repos} Repos · ${SUM.modules}m)</button>` +
+    REPOS.filter((r) => r.present).map((r) => {
+      const lv = FLOW_LEVELS.find((fl) => fl.short === r.short);
+      return `<button type="button" class="repo-pill" data-rf="${esc(r.short)}" aria-pressed="false"><span class="dot" style="background:${slotColor(r.slot)}"></span>${lv ? `L${lv.level} · ` : ""}${esc(r.repo.replace("haparchida-", ""))} (${r.files}f)</button>`;
+    }).join("");
+
+  function setRepoFilter(rf) {
+    repoFilter = rf || "all";
+    selMod = null;
+    selFindingId = null;
+    rfBar.querySelectorAll(".repo-pill").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rf === repoFilter)));
+    renderWorkbench();
+    if (s2View === "files") renderFilesTable();
+    if (drawStarMapFn) drawStarMapFn();
+    if (sync3DFn) sync3DFn();
+  }
+  rfBar.querySelectorAll(".repo-pill").forEach((b) => b.addEventListener("click", () => setRepoFilter(b.dataset.rf)));
+
+  function modInScope(mi) {
+    const m = MODS[mi];
+    if (repoFilter !== "all" && m.short !== repoFilter && !(m.is_trunk && repoFilter !== "pdfmd" && repoFilter !== "outlook")) return false;
+    if (!s2Query) return true;
+    if (m.name.toLowerCase().includes(s2Query) || m.repo.toLowerCase().includes(s2Query)) return true;
+    return filesByMod[mi].some((fi) => FILES[fi][0].toLowerCase().includes(s2Query));
+  }
+  function isModHighlighted(mi) {
+    if (!modInScope(mi)) return false;
+    if (selMod === null || selMod === mi) return true;
+    return MEDGES.some((e) => (e[0] === selMod && e[1] === mi) || (e[1] === selMod && e[0] === mi));
+  }
+  function selectModule(mi, findingId) {
+    selMod = mi;
+    selFindingId = findingId || null;
+    renderWorkbench();
+    if (drawStarMapFn) drawStarMapFn();
+    if (sync3DFn) sync3DFn();
+  }
+
+  // --- 2A: Single-Ring Radial 2D Dependency Star Map ---
+  function initStarMap() {
+    const pane = document.getElementById("pane-2d");
+    const cv = document.getElementById("cv-2d");
+    const tip = document.getElementById("tip-2d");
+    const ctx = cv.getContext("2d");
+
+    let panX = 0, panY = 0, scale = 1, dragging = false, lx = 0, ly = 0;
+    let hovMod = -1, hovFile = -1;
+    let hitArcs = [], hitSpikes = [];
+
+    const ringOrder = MODS.map((m) => m.idx).sort((a, b) => (MODS[a].flow_level - MODS[b].flow_level) || (a - b));
+    const totalW = ringOrder.reduce((s, mi) => s + Math.max(240, MODS[mi].loc), 0);
+    const intraGap = 0.016, repoGap = 0.068;
+    let totalGap = 0;
+    for (let k = 0; k < ringOrder.length; k++) {
+      totalGap += MODS[ringOrder[k]].short === MODS[ringOrder[(k + 1) % ringOrder.length]].short ? intraGap : repoGap;
+    }
+    const avail = Math.PI * 2 - totalGap;
+    let curA = -Math.PI / 2;
+    const spans = new Array(MODS.length);
+    const repoSectors = new Map();
+
+    ringOrder.forEach((mi, k) => {
+      const m = MODS[mi];
+      const sp = (Math.max(240, m.loc) / totalW) * avail;
+      spans[mi] = { a0: curA, a1: curA + sp, mid: curA + sp / 2 };
+      if (!repoSectors.has(m.short)) repoSectors.set(m.short, { a0: curA, a1: curA + sp, slot: m.slot });
+      else repoSectors.get(m.short).a1 = curA + sp;
+      curA += sp + (m.short === MODS[ringOrder[(k + 1) % ringOrder.length]].short ? intraGap : repoGap);
+    });
+
+    function resize() {
+      const r = pane.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.max(1, Math.round(r.width * dpr));
+      cv.height = Math.max(1, Math.round(r.height * dpr));
+      draw();
+    }
+
+    function draw() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const W = cv.width / dpr, H = cv.height / dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const cx = W / 2 + panX, cy = H / 2 + panY;
+      const R = Math.min(W, H) * 0.295 * scale;
+      const dark = isDark();
+
+      ctx.strokeStyle = dark ? "rgba(148,163,184,0.10)" : "rgba(15,23,42,0.08)";
+      ctx.lineWidth = 1;
+      [0.62, 1.0, 1.24].forEach((k) => { ctx.beginPath(); ctx.arc(cx, cy, R * k, 0, Math.PI * 2); ctx.stroke(); });
+
+      repoSectors.forEach((sec, sh) => {
+        const active = repoFilter === "all" || repoFilter === sh;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, R - 11, sec.a0, sec.a1);
+        ctx.strokeStyle = slotColor(sec.slot);
+        ctx.globalAlpha = active ? 0.34 : 0.08;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      MEDGES.forEach(([src, dst, w, _inT, kind]) => {
+        const inScope = (repoFilter === "all" || MODS[src].short === repoFilter || MODS[dst].short === repoFilter);
+        const focused = inScope && (selMod === null || selMod === src || selMod === dst);
+        const sa = spans[src].mid, sb = spans[dst].mid;
+        const x1 = cx + Math.cos(sa) * (R - 5), y1 = cy + Math.sin(sa) * (R - 5);
+        const x2 = cx + Math.cos(sb) * (R - 5), y2 = cy + Math.sin(sb) * (R - 5);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(cx, cy, x2, y2);
+        if (kind === 1) {
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = focused ? (dark ? "#22d3ee" : "#0891b2") : "rgba(8,145,178,0.08)";
+          ctx.globalAlpha = focused ? 0.85 : 0.18;
+          ctx.lineWidth = focused ? 1.9 : 0.8;
+        } else {
+          ctx.strokeStyle = focused ? modHex(MODS[src]) : (dark ? "rgba(148,163,184,0.07)" : "rgba(15,23,42,0.05)");
+          ctx.globalAlpha = focused ? Math.min(0.80, 0.24 + w * 0.06) : 0.22;
+          ctx.lineWidth = focused ? Math.min(3.2, 0.85 + Math.log2(w + 1) * 0.65) : 0.6;
+        }
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      hitArcs = [];
+      hitSpikes = [];
+      MODS.forEach((m, mi) => {
+        const sp = spans[mi];
+        const col = modHex(m);
+        const lit = isModHighlighted(mi);
+
+        ctx.save();
+        ctx.globalAlpha = lit ? 1 : 0.14;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, sp.a0, sp.a1);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = (selMod === mi || hovMod === mi) ? 10.5 : (m.is_trunk ? 9 : 6.8);
+        ctx.lineCap = "round";
+        ctx.stroke();
+        hitArcs.push({ mi, a0: sp.a0, a1: sp.a1, r: R });
+
+        const flist = filesByMod[mi];
+        flist.forEach((fi, idx) => {
+          const f = FILES[fi];
+          const t = flist.length === 1 ? 0.5 : idx / (flist.length - 1);
+          const ang = sp.a0 + t * (sp.a1 - sp.a0);
+          const spikeLen = Math.min(R * 0.38, (6 + Math.sqrt(f[4]) * 5.2) * scale);
+          const r0 = R + 5, r1 = R + 5 + spikeLen;
+          const sx0 = cx + Math.cos(ang) * r0, sy0 = cy + Math.sin(ang) * r0;
+          const sx1 = cx + Math.cos(ang) * r1, sy1 = cy + Math.sin(ang) * r1;
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.lineTo(sx1, sy1);
+          ctx.strokeStyle = f[7] > 0 ? "#d97706" : (f[8] > 0 ? "#ec4899" : col);
+          ctx.lineWidth = (hovFile === fi || f[7] > 0) ? 2.1 : 1.25;
+          ctx.stroke();
+          if (f[7] > 0) { ctx.beginPath(); ctx.arc(sx1, sy1, 2.3, 0, Math.PI * 2); ctx.fillStyle = "#d97706"; ctx.fill(); }
+          hitSpikes.push({ fi, mi, x: sx1, y: sy1 });
+        });
+
+        const lr = R + Math.min(R * 0.46, 48 * scale);
+        const lx2 = cx + Math.cos(sp.mid) * lr, ly2 = cy + Math.sin(sp.mid) * lr;
+        ctx.font = `${(selMod === mi || m.is_trunk) ? 700 : 500} ${Math.max(9, Math.round(10 * Math.min(1.15, scale)))}px ${tok("--font-mono")}`;
+        ctx.fillStyle = dark ? "#f8fafc" : "#0f172a";
+        ctx.textAlign = Math.cos(sp.mid) >= 0 ? "left" : "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${m.name}${m.is_trunk ? " ★" : ""}`, lx2, ly2);
+        ctx.restore();
+      });
+    }
+
+    function pick(ev) {
+      const r = cv.getBoundingClientRect();
+      const x = ev.clientX - r.left, y = ev.clientY - r.top;
+      for (const s of hitSpikes) if (Math.hypot(x - s.x, y - s.y) < 9) return { type: "file", fi: s.fi, mi: s.mi, x, y };
+      const cx = r.width / 2 + panX, cy = r.height / 2 + panY;
+      const dist = Math.hypot(x - cx, y - cy);
+      let ang = Math.atan2(y - cy, x - cx);
+      if (ang < -Math.PI / 2) ang += Math.PI * 2;
+      for (const a of hitArcs) if (Math.abs(dist - a.r) < 15 && ang >= a.a0 && ang <= a.a1) return { type: "mod", mi: a.mi, x, y };
+      return null;
+    }
+
+    cv.addEventListener("mousedown", (ev) => { dragging = true; lx = ev.clientX; ly = ev.clientY; });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    cv.addEventListener("mousemove", (ev) => {
+      if (dragging) { panX += ev.clientX - lx; panY += ev.clientY - ly; lx = ev.clientX; ly = ev.clientY; draw(); return; }
+      const hit = pick(ev);
+      if (hit && hit.type === "file") {
+        hovFile = hit.fi; hovMod = hit.mi;
+        const f = FILES[hit.fi];
+        tip.hidden = false;
+        tip.style.left = Math.min(pane.clientWidth - 270, hit.x + 12) + "px";
+        tip.style.top = Math.max(8, hit.y - 38) + "px";
+        tip.innerHTML = `<b>${esc(f[0])}</b>L${MODS[hit.mi].flow_level} · ${f[2]} LOC · ${f[3]} funcs · max CC ${f[4]} · in ${f[5]} / out ${f[6]}`;
+        draw();
+      } else if (hit && hit.type === "mod") {
+        hovMod = hit.mi; hovFile = -1;
+        const m = MODS[hit.mi];
+        tip.hidden = false;
+        tip.style.left = Math.min(pane.clientWidth - 270, hit.x + 12) + "px";
+        tip.style.top = Math.max(8, hit.y - 38) + "px";
+        tip.innerHTML = `<b>${esc(m.name)}${m.is_trunk ? " ★ L0 Trunk" : ""}</b>L${m.flow_level} · ${esc(m.repo)} · ${m.files} files · ${m.loc.toLocaleString()} LOC · Ca ${m.fan_in} / Ce ${m.fan_out}`;
+        draw();
+      } else if (hovMod !== -1 || hovFile !== -1) {
+        hovMod = -1; hovFile = -1; tip.hidden = true; draw();
+      }
+    });
+    cv.addEventListener("click", (ev) => { const hit = pick(ev); if (hit) selectModule(hit.mi); else if (selMod !== null) selectModule(null); });
+    cv.addEventListener("wheel", (ev) => { ev.preventDefault(); scale = Math.min(2.6, Math.max(0.55, scale * (ev.deltaY < 0 ? 1.1 : 0.91))); draw(); }, { passive: false });
+
+    reset2DFn = () => { panX = 0; panY = 0; scale = 1; draw(); };
+    drawStarMapFn = draw;
+    window.addEventListener("resize", resize);
+    resize();
+  }
+
+  // --- 2B: 3D Data-Flow Layers (L0-L6 Stacked Strata, WebGL) ---
+  function init3DLayers() {
+    const host = document.getElementById("host-3d");
+    const lbls = document.getElementById("lbls-3d");
+    if (!WEBGL_OK) {
+      host.innerHTML = `<p style="padding:24px;font-family:monospace;color:#94a3b8">WebGL unavailable in this browser. The 2D Dependency Star Map shows the exact same 6-repo run.</p>`;
+      return;
+    }
+    const THREE = window.THREE;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 2600);
+
+    const tc = document.createElement("canvas");
+    tc.width = 64; tc.height = 64;
+    const tx = tc.getContext("2d");
+    const gr = tx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,255,255,1)");
+    gr.addColorStop(0.32, "rgba(255,255,255,0.75)");
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    tx.fillStyle = gr; tx.fillRect(0, 0, 64, 64);
+    const glowTex = new THREE.CanvasTexture(tc);
+
+    const levelY = (lv) => -138 + lv * 46;
+    const levelRad = [0, 82, 102, 114, 126, 138, 118];
+    const pos3 = MODS.map(() => new THREE.Vector3());
+
+    modsByLevel.forEach((mList, lv) => {
+      const y = levelY(lv), rad = levelRad[lv] || 110;
+      mList.forEach((mi, idx) => {
+        if (lv === 0) pos3[mi].set(0, y, 0);
+        else {
+          const ang = (idx / Math.max(1, mList.length)) * Math.PI * 2 + lv * 0.48;
+          pos3[mi].set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+        }
+      });
+    });
+
+    const darkSlotHex = ["#22d3ee", "#fb923c", "#34d399", "#fbbf24", "#60a5fa", "#fb7185", "#a78bfa", "#94a3b8"];
+    const dCol = (slot) => darkSlotHex[(slot || 0) % 8];
+
+    const planeObjs = [], planeAnchors = [], planeLblEls = [];
+    FLOW_LEVELS.forEach((fl) => {
+      const lv = fl.level, y = levelY(lv), rad = lv === 0 ? 28 : (levelRad[lv] || 110);
+      const pts = [];
+      for (let i = 0; i < 72; i++) {
+        const a = (i / 72) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad));
+      }
+      const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(dCol(fl.slot)), transparent: true, opacity: fl.optional ? 0.34 : 0.48 });
+      scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mat));
+      planeObjs.push({ lv, short: fl.short, mat, optional: fl.optional });
+
+      planeAnchors.push(new THREE.Vector3(rad + 14, y, 0));
+      const lb = document.createElement("button");
+      lb.type = "button";
+      lb.className = "flbl-layer";
+      lb.textContent = fl.label;
+      lb.style.borderColor = dCol(fl.slot);
+      lb.style.color = dCol(fl.slot);
+      lb.addEventListener("click", () => { if (lv === 0) selectModule(SUM.trunk); else setRepoFilter(repoFilter === fl.short ? "all" : fl.short); });
+      lbls.appendChild(lb);
+      planeLblEls.push({ el: lb, lv, short: fl.short });
+    });
+
+    scene.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, levelY(0), 0), new THREE.Vector3(0, levelY(6), 0)]),
+      new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.18 })
+    ));
+
+    const branchObjs = [];
+    MEDGES.forEach(([src, dst, _w, _inT, kind]) => {
+      const p1 = pos3[src], p2 = pos3[dst];
+      const mid = p1.clone().add(p2).multiplyScalar(0.5);
+      if (kind === 1) { mid.x *= 0.62; mid.z *= 0.62; } else { mid.y += 12; }
+      const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+      const mat = new THREE.LineBasicMaterial({ color: kind === 1 ? 0x22d3ee : new THREE.Color(dCol(MODS[src].slot)).getHex(), transparent: true, opacity: kind === 1 ? 0.82 : 0.44 });
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(24)), mat));
+      branchObjs.push({ mat, src, dst, kind });
+    });
+
+    const modGroups = [];
+    MODS.forEach((m, mi) => {
+      const rnd = seeded(mi * 97 + 13), center = pos3[mi], positions = [], colors = [];
+      const cCore = new THREE.Color(m.is_trunk ? "#c4b5fd" : dCol(m.slot));
+      positions.push(center.x, center.y, center.z);
+      colors.push(cCore.r, cCore.g, cCore.b);
+
+      FUNCS.filter((fn) => fn[1] === mi).forEach((fn) => {
+        const th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), rad = 4 + rnd() * (11 + Math.sqrt(m.files) * 3.0);
+        positions.push(center.x + rad * Math.sin(ph) * Math.cos(th), center.y + rad * Math.cos(ph) * 0.45, center.z + rad * Math.sin(ph) * Math.sin(th));
+        const col = new THREE.Color(fn[6] === 2 ? "#ff3b6b" : (fn[6] === 1 ? "#ff8fb1" : "#f7e6ea"));
+        colors.push(col.r, col.g, col.b);
+      });
+
+      const hazeCount = Math.min(160, Math.max(10, Math.round(m.loc / 6)));
+      for (let k = 0; k < hazeCount; k++) {
+        const th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), rad = 7 + rnd() * (17 + Math.sqrt(m.files) * 3.6);
+        positions.push(center.x + rad * Math.sin(ph) * Math.cos(th), center.y + rad * Math.cos(ph) * 0.48, center.z + rad * Math.sin(ph) * Math.sin(th));
+        colors.push(cCore.r * 0.55, cCore.g * 0.55, cCore.b * 0.55);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      const mat = new THREE.PointsMaterial({ size: 5.5, map: glowTex, vertexColors: true, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+      scene.add(new THREE.Points(geo, mat));
+      modGroups.push({ mi, mat });
+    });
+
+    const lblEls = MODS.map((m) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "flbl" + (m.is_trunk ? " trunk" : "");
+      b.textContent = m.name.includes("/") ? m.name.split("/")[1] : m.name;
+      b.style.borderColor = dCol(m.slot);
+      b.addEventListener("click", () => selectModule(selMod === m.idx ? null : m.idx));
+      lbls.appendChild(b);
+      return b;
+    });
+
+    let yaw = 0.52, pitch = 0.34, dist = 480, dragging = false, lx = 0, ly = 0;
+    const target = new THREE.Vector3(0, 0, 0);
+
+    function resize3D() {
+      const w = host.clientWidth || 400, h = host.clientHeight || 400;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    function updateFocusStyles() {
+      modGroups.forEach(({ mi, mat }) => { mat.opacity = isModHighlighted(mi) ? 0.96 : 0.10; });
+      planeObjs.forEach(({ lv, short, mat, optional }) => {
+        const active = repoFilter === "all" || short === repoFilter || (lv === 0 && repoFilter !== "pdfmd" && repoFilter !== "outlook");
+        mat.opacity = active ? (optional ? 0.42 : 0.56) : 0.08;
+      });
+      planeLblEls.forEach(({ el, lv, short }) => {
+        const active = repoFilter === "all" || short === repoFilter || (lv === 0 && repoFilter !== "pdfmd" && repoFilter !== "outlook");
+        el.classList.toggle("dim", !active);
+      });
+      branchObjs.forEach(({ mat, src, dst, kind }) => {
+        const inScope = (repoFilter === "all" || MODS[src].short === repoFilter || MODS[dst].short === repoFilter);
+        const rel = inScope && (selMod === null || selMod === src || selMod === dst);
+        mat.opacity = rel ? (kind === 1 ? 0.88 : 0.48) : 0.04;
+      });
+      lblEls.forEach((b, mi) => {
+        b.classList.toggle("sel", selMod === mi);
+        b.classList.toggle("dim", !isModHighlighted(mi));
+      });
+    }
+
+    renderer.domElement.addEventListener("mousedown", (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      yaw -= (e.clientX - lx) * 0.007;
+      pitch = Math.max(-1.2, Math.min(1.25, pitch + (e.clientY - ly) * 0.007));
+      lx = e.clientX; ly = e.clientY;
+    });
+    renderer.domElement.addEventListener("wheel", (e) => { e.preventDefault(); dist = Math.max(170, Math.min(860, dist * (e.deltaY > 0 ? 1.08 : 0.92))); }, { passive: false });
+    renderer.domElement.addEventListener("dblclick", () => { yaw = 0.52; pitch = 0.34; dist = 480; });
+
+    function tick() {
+      requestAnimationFrame(tick);
+      if (liveMotion && !dragging) yaw += 0.0026;
+      camera.position.set(target.x + dist * Math.cos(pitch) * Math.sin(yaw), target.y + dist * Math.sin(pitch), target.z + dist * Math.cos(pitch) * Math.cos(yaw));
+      camera.lookAt(target);
+      renderer.render(scene, camera);
+
+      const w = host.clientWidth || 1, h = host.clientHeight || 1;
+      MODS.forEach((m, mi) => {
+        const v = pos3[mi].clone().project(camera);
+        const el = lblEls[mi];
+        if (v.z > 1) { el.hidden = true; return; }
+        el.hidden = false;
+        el.style.left = ((v.x * 0.5 + 0.5) * w) + "px";
+        el.style.top = ((-v.y * 0.5 + 0.5) * h - 12) + "px";
+      });
+      planeAnchors.forEach((pt, idx) => {
+        const v = pt.clone().project(camera);
+        const el = planeLblEls[idx].el;
+        if (v.z > 1) { el.hidden = true; return; }
+        el.hidden = false;
+        el.style.left = Math.min(w - 195, Math.max(8, (v.x * 0.5 + 0.5) * w)) + "px";
+        el.style.top = ((-v.y * 0.5 + 0.5) * h) + "px";
+      });
+    }
+
+    reset3DFn = () => { yaw = 0.52; pitch = 0.34; dist = 480; };
+    sync3DFn = () => { resize3D(); updateFocusStyles(); };
+    window.addEventListener("resize", resize3D);
+    resize3D();
+    updateFocusStyles();
+    tick();
+  }
+
+  function renderFilesTable() {
+    const pane = document.getElementById("pane-files");
+    const rows = FILES.filter((f) => {
+      if (repoFilter !== "all" && f[9] !== repoFilter) return false;
+      if (selMod !== null && f[1] !== selMod) return false;
+      if (s2Query && !(f[0].toLowerCase().includes(s2Query) || MODS[f[1]].name.toLowerCase().includes(s2Query))) return false;
+      return true;
+    });
+    pane.innerHTML = `<table class="files-table">
+      <thead><tr><th>Repository / File</th><th>Module</th><th class="num">LOC</th><th class="num">Funcs</th><th class="num">Max CC</th><th class="num">In</th><th class="num">Out</th><th>Status</th></tr></thead>
+      <tbody>${rows.map((f) => {
+        const st = f[7] > 0 ? `<span class="sev-pill warn">${f[7]} warn</span>` : (f[8] > 0 ? `<span class="sev-pill info">${f[8]} info</span>` : `<span class="sev-pill ok">clean</span>`);
+        return `<tr style="cursor:pointer" data-fmod="${f[1]}"><td>${esc(f[0])}</td><td><span class="dot" style="background:${modHex(MODS[f[1]])};margin-right:5px"></span>${esc(MODS[f[1]].name)}</td><td class="num">${f[2]}</td><td class="num">${f[3]}</td><td class="num">${f[4]}</td><td class="num">${f[5]}</td><td class="num">${f[6]}</td><td>${st}</td></tr>`;
+      }).join("")}</tbody></table>`;
+    pane.querySelectorAll("[data-fmod]").forEach((tr) => tr.addEventListener("click", () => selectModule(parseInt(tr.dataset.fmod, 10))));
+  }
+
+  function renderWorkbench() {
+    const wb = document.getElementById("s2-workbench");
+    const scopeMods = MODS.filter((m) => repoFilter === "all" || m.short === repoFilter);
+    const scopeFiles = FILES.filter((f) => repoFilter === "all" || f[9] === repoFilter);
+    const scopeFuncs = FUNCS.filter((fn) => repoFilter === "all" || fn[7] === repoFilter);
+
+    const bins = DIAG.histogram.edges;
+    const hCounts = bins.map(() => 0);
+    scopeFuncs.forEach((fn) => {
+      for (let bi = 0; bi < bins.length; bi++) if (fn[5] <= bins[bi] || bi === bins.length - 1) { hCounts[bi]++; break; }
+    });
+    const maxH = Math.max(1, ...hCounts);
+    const histHtml = hCounts.map((c, i) => `<div class="${bins[i] >= 15 ? "hot" : ""}" style="height:${Math.max(3, Math.round((c / maxH) * 100))}%" title="CC ≤ ${bins[i]}: ${c} functions"></div>`).join("");
+
+    const filteredFindings = FINDINGS.filter((f) => {
+      if (repoFilter !== "all" && f.short !== repoFilter) return false;
+      if (findingFilter === "warning" && f.severity !== "warning") return false;
+      if (findingFilter === "info" && f.severity !== "info") return false;
+      if (selMod !== null && f.module !== MODS[selMod].name) return false;
+      if (s2Query && !(f.title.toLowerCase().includes(s2Query) || f.file.toLowerCase().includes(s2Query) || f.module.toLowerCase().includes(s2Query) || f.repo.toLowerCase().includes(s2Query))) return false;
+      return true;
+    });
+
+    const scopeLoc = scopeFiles.reduce((s, f) => s + f[2], 0);
+    const activeRepoObj = REPOS.find((r) => r.short === repoFilter);
+    let headerHtml = `<div class="eyebrow">Static Analysis Workbench${repoFilter !== "all" ? ` · <button type="button" class="tb-btn" id="wb-allrepos" style="padding:1px 6px;height:1.35rem">All ${SUM.repos} Repos</button>` : ""}</div>
+      <h3>${esc(activeRepoObj ? activeRepoObj.repo : DIAG.target)}</h3>
+      <div class="stat-grid">
+        <div class="stat-box"><b>${scopeMods.length}</b><span>Modules</span></div>
+        <div class="stat-box"><b>${scopeFiles.length}</b><span>Source files</span></div>
+        <div class="stat-box"><b>${scopeFuncs.length.toLocaleString()}</b><span>Functions / Subs</span></div>
+        <div class="stat-box"><b>${scopeLoc.toLocaleString()}</b><span>Lines of code</span></div>
+      </div>`;
+
+    if (selMod !== null) {
+      const m = MODS[selMod];
+      const col = modHex(m);
+      headerHtml = `<div class="eyebrow"><button type="button" class="tb-btn" id="wb-back" style="padding:2px 8px;height:1.55rem">← Back to Scope</button></div>
+        <h3>${esc(m.name)}${m.is_trunk ? " ★" : ""}</h3>
+        <span class="role-pill" style="color:${col};border-color:${col}">${esc(m.repo)} · L${m.flow_level} · I=${m.instability}</span>
+        <div class="stat-grid">
+          <div class="stat-box"><b>${m.files}</b><span>Files (${m.loc.toLocaleString()} LOC)</span></div>
+          <div class="stat-box"><b>${m.functions}</b><span>Funcs (max CC ${m.max_cc})</span></div>
+          <div class="stat-box"><b>${m.fan_in}</b><span>Incoming links (Ca)</span></div>
+          <div class="stat-box"><b>${m.fan_out}</b><span>Outgoing links (Ce)</span></div>
+        </div>`;
+    }
+
+    const checksHtml = DIAG.checks.map((ck) => `<div class="check-row"><span><i class="${ck.status === "ok" ? "ok-dot" : "warn-dot"}"></i>${esc(ck.label)}</span><span class="meta">${esc(ck.value)}</span></div>`).join("");
+    const scopeWarnCount = FINDINGS.filter((f) => (repoFilter === "all" || f.short === repoFilter) && (selMod === null || f.module === MODS[selMod].name) && f.severity === "warning").length;
+    const scopeInfoCount = FINDINGS.filter((f) => (repoFilter === "all" || f.short === repoFilter) && (selMod === null || f.module === MODS[selMod].name) && f.severity === "info").length;
+
+    const findingsHtml = filteredFindings.slice(0, 28).map((f) => `
+      <button type="button" class="finding-item ${f.severity}${selFindingId === f.id ? " active" : ""}" data-fid="${esc(f.id)}" data-fmod="${esc(f.module)}">
+        <span class="f-rule"><span>${esc(f.rule)}</span><span>${esc(f.severity.toUpperCase())}</span></span>
+        <span class="f-title">${esc(f.title)}</span>
+        <span class="f-loc">${esc(f.file ? `${f.file}:${f.line}` : `${f.repo} · ${f.module}`)}</span>
+      </button>
+    `).join("") || `<p class="explain">No findings in current filter.</p>`;
+
+    const modListHtml = FLOW_LEVELS.map((fl) => {
+      const mInLv = scopeMods.filter((m) => m.flow_level === fl.level);
+      if (!mInLv.length) return "";
+      const chips = mInLv.map((m) => `<button type="button" class="chip${selMod === m.idx ? " active" : ""}" data-mchip="${m.idx}"><span class="dot" style="background:${modHex(m)}"></span>${esc(m.name.includes("/") ? m.name.split("/")[1] : m.name)} (${m.files})</button>`).join("");
+      return `<div class="level-group"><div class="level-group-head"><span class="dot" style="background:${slotColor(fl.slot)}"></span>${esc(fl.label)}</div><div class="chips">${chips}</div></div>`;
+    }).join("");
+
+    wb.innerHTML = `${headerHtml}
+      <h4>Series-Wide Architecture Checks</h4>
+      <div class="check-list">${checksHtml}</div>
+      <h4>Complexity Distribution (McCabe CC)</h4>
+      <div class="hist">${histHtml}</div>
+      <div class="hist-axis"><span>CC 1</span><span>15 (info)</span><span>25+ (warn)</span></div>
+      <h4>Findings (${filteredFindings.length})</h4>
+      <div class="finding-filters">
+        <button type="button" data-ff="all" aria-pressed="${findingFilter === "all"}">All (${scopeWarnCount + scopeInfoCount})</button>
+        <button type="button" data-ff="warning" aria-pressed="${findingFilter === "warning"}">Warn (${scopeWarnCount})</button>
+        <button type="button" data-ff="info" aria-pressed="${findingFilter === "info"}">Info (${scopeInfoCount})</button>
+      </div>
+      <div>${findingsHtml}</div>
+      <h4>Repository Data-Flow Levels (L0–L6)</h4>
+      ${modListHtml}`;
+
+    const back = wb.querySelector("#wb-back");
+    if (back) back.addEventListener("click", () => selectModule(null));
+    const allBtn = wb.querySelector("#wb-allrepos");
+    if (allBtn) allBtn.addEventListener("click", () => setRepoFilter("all"));
+    wb.querySelectorAll("[data-ff]").forEach((b) => b.addEventListener("click", () => { findingFilter = b.dataset.ff; renderWorkbench(); }));
+    wb.querySelectorAll("[data-mchip]").forEach((b) => b.addEventListener("click", () => selectModule(parseInt(b.dataset.mchip, 10))));
+    wb.querySelectorAll("[data-fid]").forEach((b) => b.addEventListener("click", () => {
+      const mi = MODS.findIndex((m) => m.name === b.dataset.fmod);
+      if (mi >= 0) selectModule(mi, b.dataset.fid);
+    }));
+  }
+
+  function setS2View(v) {
+    s2View = v;
+    document.querySelectorAll(".s2-tab").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.s2 === v)));
+    const split = document.getElementById("diag-split"), p2d = document.getElementById("pane-2d"), p3d = document.getElementById("pane-3d"), pf = document.getElementById("pane-files");
+    if (v === "files") { split.hidden = true; pf.hidden = false; renderFilesTable(); }
+    else {
+      split.hidden = false; pf.hidden = true;
+      p2d.hidden = v === "atlas3d"; p3d.hidden = v === "atlas2d";
+      split.className = "diag-split" + (v === "split" ? "" : " single");
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 40);
+    }
+  }
+
+  document.querySelectorAll(".s2-tab").forEach((b) => b.addEventListener("click", () => setS2View(b.dataset.s2)));
+  document.getElementById("s2-reset").addEventListener("click", () => { if (reset2DFn) reset2DFn(); if (reset3DFn) reset3DFn(); });
+  document.getElementById("s2-clear").addEventListener("click", () => setRepoFilter("all"));
+  document.getElementById("s2-search").addEventListener("input", (e) => { s2Query = e.target.value.trim().toLowerCase(); renderWorkbench(); if (s2View === "files") renderFilesTable(); if (drawStarMapFn) drawStarMapFn(); if (sync3DFn) sync3DFn(); });
+  document.getElementById("s2-ptog").addEventListener("click", (e) => {
+    const sh = document.getElementById("s2-shell");
+    const open = sh.dataset.panel !== "open";
+    sh.dataset.panel = open ? "open" : "closed";
+    e.currentTarget.setAttribute("aria-pressed", String(open));
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 320);
+  });
+
+  document.getElementById("theme-btn").addEventListener("click", (e) => {
+    const next = isDark() ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch (err) {}
+    e.currentTarget.textContent = next === "dark" ? "◐ Dark" : "☀ Light";
+    renderSection1();
+    if (drawStarMapFn) drawStarMapFn();
+  });
+  document.getElementById("motion-btn").addEventListener("click", (e) => {
+    liveMotion = !liveMotion;
+    e.currentTarget.setAttribute("aria-pressed", String(liveMotion));
+    e.currentTarget.textContent = liveMotion ? "Live" : "Still";
+    const svg = document.querySelector("#s1-vp svg");
+    if (svg) svg.classList.toggle("motion-live", liveMotion);
+  });
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  document.getElementById("exp-svg").addEventListener("click", () => {
+    const svg = document.querySelector("#s1-vp svg");
+    if (!svg) return;
+    const clone = svg.cloneNode(true);
+    clone.removeAttribute("style");
+    downloadBlob(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" }), `haparchida-${s1Mode}.svg`);
+  });
+  document.getElementById("exp-png").addEventListener("click", () => {
+    const cv = document.getElementById("cv-2d");
+    if (!cv) return;
+    const out = document.createElement("canvas");
+    out.width = cv.width; out.height = cv.height;
+    const c2 = out.getContext("2d");
+    c2.fillStyle = tok("--panel") || "#ffffff";
+    c2.fillRect(0, 0, out.width, out.height);
+    c2.drawImage(cv, 0, 0);
+    out.toBlob((b) => { if (b) downloadBlob(b, "haparchida-series-star-map.png"); }, "image/png");
+  });
+  document.getElementById("exp-json").addEventListener("click", () => {
+    downloadBlob(new Blob([JSON.stringify(DIAG, null, 2)], { type: "application/json" }), "haparchida-series-diagnosis.json");
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT")) {
+      if (ev.key === "Escape") { ev.target.value = ""; ev.target.dispatchEvent(new Event("input")); ev.target.blur(); }
+      return;
+    }
+    if (ev.key === "/") { ev.preventDefault(); document.getElementById("s2-search").focus(); }
+    else if (ev.key === "Escape") { s1Selected = null; applyS1Focus(); renderS1Panel(); selectModule(null); }
+  });
+
+  renderSection1();
+  initStarMap();
+  init3DLayers();
+  renderWorkbench();
+})();
+</script>
+</body>
+</html>

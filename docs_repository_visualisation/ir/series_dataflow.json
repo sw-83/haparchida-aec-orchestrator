@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "haparchida Series — End-to-End Pipeline Data-Flow",
+    "subtitle": "Multi-discipline ingestion -> card contract -> reconciliation -> --context 0-echo loop -> ICDD / BOT",
+    "output": "docs_repository_visualisation/index.html#structure-flow"
+  },
+  "stages": [
+    {
+      "id": "st-in",
+      "label": "1 · Raw AEC Sources",
+      "nodes": [
+        {
+          "id": "df-cde",
+          "type": "external",
+          "label": "CDE Registers & BCF",
+          "sublabel": "CSV/XLSX · ISO 19650 · BCF"
+        },
+        {
+          "id": "df-ifc",
+          "type": "external",
+          "label": "IFC Building Models",
+          "sublabel": "ISO 16739 IFC2x3/4/4.3"
+        },
+        {
+          "id": "df-pdf",
+          "type": "external",
+          "label": "Vector & Spec PDFs + Mail",
+          "sublabel": "CAD OCG · Reports · Outlook"
+        },
+        {
+          "id": "df-val",
+          "type": "external",
+          "label": "IDS / LOIN / SHACL",
+          "sublabel": "XML / JSON-LD reports"
+        }
+      ]
+    },
+    {
+      "id": "st-conv",
+      "label": "2 · Converters (Zero-Import)",
+      "nodes": [
+        {
+          "id": "df-ccde",
+          "type": "backend",
+          "label": "haparchida-cde-json",
+          "sublabel": "cde.project/1 + card"
+        },
+        {
+          "id": "df-cifc",
+          "type": "backend",
+          "label": "haparchida-ifc-json",
+          "sublabel": "compact JSON + card"
+        },
+        {
+          "id": "df-cvpdf",
+          "type": "backend",
+          "label": "vectorpdf / pdf-md / outlook",
+          "sublabel": "drawing/1 + Markdown notes"
+        }
+      ]
+    },
+    {
+      "id": "st-hub",
+      "label": "3 · Hub Reconciliation",
+      "nodes": [
+        {
+          "id": "df-kit",
+          "type": "database",
+          "label": "haparchida.card/1",
+          "sublabel": "KIT.sha256 1f48ec556406"
+        },
+        {
+          "id": "df-sync",
+          "type": "frontend",
+          "label": "aec-orchestrator sync",
+          "sublabel": "reconcile + conflict Qs"
+        },
+        {
+          "id": "df-ai",
+          "type": "security",
+          "label": "Opt-in Local AI",
+          "sublabel": "127.0.0.1 · opt-in"
+        }
+      ]
+    },
+    {
+      "id": "st-out",
+      "label": "4 · Truth & Exports",
+      "nodes": [
+        {
+          "id": "df-reg",
+          "type": "database",
+          "label": "registry.json + _status.md",
+          "sublabel": "feeds --context loop"
+        },
+        {
+          "id": "df-icdd",
+          "type": "cloud",
+          "label": "ISO 21597 .icdd + BOT",
+          "sublabel": "Linked Data JSON-LD"
+        },
+        {
+          "id": "df-dec",
+          "type": "security",
+          "label": "decisions.jsonl",
+          "sublabel": "Human sign-off log"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "from": "df-cde",
+      "to": "df-ccde",
+      "label": "register/BCF"
+    },
+    {
+      "from": "df-ifc",
+      "to": "df-cifc",
+      "label": "IFC model"
+    },
+    {
+      "from": "df-pdf",
+      "to": "df-cvpdf",
+      "label": "PDF / mail"
+    },
+    {
+      "from": "df-val",
+      "to": "df-sync",
+      "label": "validation card",
+      "variant": "dashed"
+    },
+    {
+      "from": "df-ccde",
+      "to": "df-kit",
+      "label": "card.json",
+      "variant": "emphasis"
+    },
+    {
+      "from": "df-cifc",
+      "to": "df-kit",
+      "label": "card.json",
+      "variant": "emphasis"
+    },
+    {
+      "from": "df-cvpdf",
+      "to": "df-kit",
+      "label": "card / notes",
+      "variant": "emphasis"
+    },
+    {
+      "from": "df-kit",
+      "to": "df-sync",
+      "label": "validated",
+      "variant": "emphasis"
+    },
+    {
+      "from": "df-sync",
+      "to": "df-ai",
+      "label": "T1, T2, T4 tasks",
+      "variant": "security"
+    },
+    {
+      "from": "df-sync",
+      "to": "df-reg",
+      "label": "reconciled",
+      "variant": "emphasis"
+    },
+    {
+      "from": "df-sync",
+      "to": "df-icdd",
+      "label": "export",
+      "variant": "default"
+    },
+    {
+      "from": "df-ai",
+      "to": "df-dec",
+      "label": "proposals",
+      "variant": "security"
+    },
+    {
+      "from": "df-reg",
+      "to": "df-dec",
+      "label": "Q-xxxxxxxx",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Deterministic Spine",
+      "items": [
+        "Every artifact enters via its own standalone converter",
+        "Cards carry source SHA-256, tool version, and evidence pointers",
+        "Observed facts are immutable across sync runs"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "0-Echo Feedback Loop",
+      "items": [
+        "Converters accept --context _orchestrator/registry.json",
+        "Missing fields filled with origin:'context' without overwriting observed values",
+        "Re-syncing produces 0 new conflicts (verified by GLD01_EU)"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Open-Standard Outputs",
+      "items": [
+        "ISO 21597 ICDD container (.icdd) + W3C BOT JSON-LD",
+        "MIDP 5C readiness reports (ISO 19650-4)",
+        "Append-only event and decision logs"
+      ]
+    }
+  ]
+}

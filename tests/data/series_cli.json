@@ -1,0 +1,187 @@
+{
+  "_about": "Subcommands and flags of the published converters, from their --help (cde-json 0.1.0, ifc-json 0.2.0, vectorpdf-json 0.1.0, pdf-markdown 0.9.0). Regenerate with the series simulation when a converter changes its CLI.",
+  "cde-json": {
+    "command": "cde-json",
+    "subcommands": {
+      "convert": [
+        "--anon-salt",
+        "--anonymize",
+        "--bcf",
+        "--context",
+        "--folder",
+        "--generated-at",
+        "--help",
+        "--icdd",
+        "--id-map",
+        "--link-workspace",
+        "--midp",
+        "--opencde",
+        "--out",
+        "--phase-template",
+        "--profile",
+        "--project-id",
+        "--project-name",
+        "--register",
+        "-h",
+        "-o"
+      ],
+      "history": [
+        "--container-id",
+        "--help",
+        "--history-dir",
+        "-h"
+      ],
+      "profiles": [
+        "--help",
+        "-h"
+      ],
+      "mcp": [
+        "--help",
+        "--output-dir",
+        "-h"
+      ]
+    },
+    "flags": [
+      "--help",
+      "-h"
+    ]
+  },
+  "ifc-json": {
+    "command": "ifc-json",
+    "subcommands": {},
+    "flags": [
+      "--context",
+      "--generated-at",
+      "--geometry",
+      "--help",
+      "--json",
+      "--max-bbox-elements",
+      "--max-chunk-tokens",
+      "--no-compare",
+      "--no-graph",
+      "--no-markdown",
+      "--no-rag",
+      "--no-roundtrip-audit",
+      "--no-slice-storeys",
+      "--output",
+      "--params",
+      "--profile",
+      "--strict-include-geometry",
+      "--version",
+      "-h",
+      "-o"
+    ]
+  },
+  "vectorpdf-json": {
+    "command": "vectorpdf-json",
+    "subcommands": {
+      "convert": [
+        "--backend",
+        "--build-library",
+        "--context",
+        "--crops",
+        "--generated-at",
+        "--help",
+        "--history-dir",
+        "--llm-api-key-env",
+        "--llm-assist",
+        "--llm-model",
+        "--llm-url",
+        "--no-history",
+        "--opencde-meta",
+        "--out",
+        "-h"
+      ],
+      "history": [
+        "--help",
+        "--history-dir",
+        "--json",
+        "--plan",
+        "-h"
+      ],
+      "diff": [
+        "--backend",
+        "--help",
+        "-h"
+      ],
+      "library": [
+        "--help",
+        "-h"
+      ],
+      "mcp": [
+        "--help",
+        "--history-dir",
+        "--out",
+        "-h"
+      ]
+    },
+    "flags": [
+      "--help",
+      "-h"
+    ]
+  },
+  "pdf-markdown": {
+    "command": "python3 -m pdf_markdown",
+    "subcommands": {
+      "convert": [
+        "--describe-images",
+        "--dry-run",
+        "--embed",
+        "--embed-model",
+        "--embed-url",
+        "--engine",
+        "--force",
+        "--help",
+        "--image-text",
+        "--keep-running-text",
+        "--library",
+        "--link-fields",
+        "--llm",
+        "--llm-model",
+        "--llm-pages",
+        "--llm-url",
+        "--lookup",
+        "--metadata",
+        "--ocr-lang",
+        "--output",
+        "--related",
+        "--related-min",
+        "--save-attachments",
+        "-h",
+        "-o"
+      ],
+      "link": [
+        "--embed",
+        "--embed-model",
+        "--embed-url",
+        "--help",
+        "--library",
+        "--link-fields",
+        "--related",
+        "--related-min",
+        "-h"
+      ],
+      "inspect": [
+        "--help",
+        "--max-pages",
+        "-h"
+      ],
+      "audit": [
+        "--dry-run",
+        "--fix",
+        "--help",
+        "-h"
+      ],
+      "mcp": [
+        "--help",
+        "--root",
+        "-h"
+      ]
+    },
+    "flags": [
+      "--help",
+      "--version",
+      "-h"
+    ]
+  }
+}

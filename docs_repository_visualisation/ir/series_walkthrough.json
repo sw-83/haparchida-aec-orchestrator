@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "haparchida Series — Canonical Workflow Sequences",
+    "subtitle": "3 end-to-end operational sequences across converters, contract kit, hub, local AI, and human decision authority",
+    "output": "docs_repository_visualisation/index.html#structure-seq"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "label": "Architect / BIM Mgr",
+      "type": "external"
+    },
+    {
+      "id": "conv",
+      "label": "5 Sibling Converters",
+      "type": "backend"
+    },
+    {
+      "id": "kit",
+      "label": "haparchida.card/1",
+      "type": "database"
+    },
+    {
+      "id": "hub",
+      "label": "aec-orchestrator",
+      "type": "frontend"
+    },
+    {
+      "id": "ai",
+      "label": "Local AI (127.0.0.1)",
+      "type": "security"
+    },
+    {
+      "id": "out",
+      "label": "ICDD / BOT / MCP",
+      "type": "cloud"
+    }
+  ],
+  "traces": [
+    {
+      "id": "W1",
+      "title": "W1 · Multi-Discipline Sync & Human Decision",
+      "summary": "CDE + IFC + VectorPDF (+ optional PDF/Outlook) -> hub reconciles -> human resolves conflicts -> ICDD/BOT export.",
+      "messages": [
+        {
+          "from": "user",
+          "to": "conv",
+          "label": "Run cde-json, ifc-json, vectorpdf-json (+ opt-in tools)",
+          "detail": "Separate processes, zero cross-repo imports"
+        },
+        {
+          "from": "conv",
+          "to": "kit",
+          "label": "Validate & emit *.card.json",
+          "detail": "Checked against card_v1.schema.json + vocab_v1.json",
+          "variant": "emphasis"
+        },
+        {
+          "from": "kit",
+          "to": "hub",
+          "label": "aec-orchestrator sync <ws>",
+          "detail": "Native cards replace adapter fallback; links built"
+        },
+        {
+          "from": "hub",
+          "to": "user",
+          "label": "Write registry.json + _status.md (Q-xxxxxxxx)",
+          "detail": "Conflicts surfaced as open questions, never auto-resolved",
+          "variant": "security"
+        },
+        {
+          "from": "user",
+          "to": "hub",
+          "label": "decide Q-xxxxxxxx --actor-role --rationale-code",
+          "detail": "Appended to decisions.jsonl & decision_graph.json",
+          "variant": "emphasis"
+        },
+        {
+          "from": "hub",
+          "to": "out",
+          "label": "export --format icdd / jsonld + MCP Inspector",
+          "detail": "ISO 21597 .icdd archive + W3C BOT JSON-LD"
+        }
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "W2 · --context 0-Echo Feedback Loop",
+      "summary": "Feed reconciled registry.json back to converters via --context to fill missing metadata without echo conflicts.",
+      "messages": [
+        {
+          "from": "hub",
+          "to": "conv",
+          "label": "Pass --context _orchestrator/registry.json",
+          "detail": "Validated against context_v1.schema.json"
+        },
+        {
+          "from": "conv",
+          "to": "kit",
+          "label": "Write context_fills + origin:'context' claims",
+          "detail": "Fills missing fields only; observed data untouched",
+          "variant": "emphasis"
+        },
+        {
+          "from": "kit",
+          "to": "hub",
+          "label": "Re-run sync (0-echo convergence)",
+          "detail": "reconcile.py ignores origin:'context' -> 0 new conflicts"
+        },
+        {
+          "from": "conv",
+          "to": "out",
+          "label": "Write MIDP 5C report + updated _status.md",
+          "detail": "ISO 19650-4 5C readiness scores"
+        }
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "W3 · Opt-in Local AI",
+      "summary": "Loopback-only local LLM adjudication on bounded tasks (T1, T2, T4) with deterministic verification and human sign-off.",
+      "messages": [
+        {
+          "from": "hub",
+          "to": "ai",
+          "label": "Send bounded tasks (T1, T2, T4) (conflicts excluded)",
+          "detail": "127.0.0.1 loopback only, temp=0, redirects blocked",
+          "variant": "security"
+        },
+        {
+          "from": "ai",
+          "to": "kit",
+          "label": "Deterministic verify (closed-set, quote, numbers)",
+          "detail": "Pass -> proposed_verified; partial -> proposed_pending",
+          "variant": "emphasis"
+        },
+        {
+          "from": "kit",
+          "to": "hub",
+          "label": "Append to proposals.jsonl & decision_graph.json",
+          "detail": "Records prompt_hash, model and check results"
+        },
+        {
+          "from": "hub",
+          "to": "user",
+          "label": "Human reviews pending_proposal in Dashboard / CLI",
+          "detail": "User accepts, edits, or dismisses via decide",
+          "variant": "emphasis"
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "3 Canonical Series Workflows",
+      "items": [
+        "W1: End-to-end multi-discipline reconciliation & provenance",
+        "W2: Non-destructive --context 0-echo feedback loop + MIDP 5C",
+        "W3: Opt-in loopback-only local AI, proposals only"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Interactive Exploration",
+      "items": [
+        "Switch traces via the sequence selector above",
+        "Click any participant to focus its messages",
+        "Toggle Live motion or export clean SVG / PNG / Analysis JSON"
+      ]
+    }
+  ]
+}

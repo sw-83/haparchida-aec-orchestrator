@@ -1,0 +1,346 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "haparchida AEC Data-Package Series — System Architecture",
+    "subtitle": "6 repositories · 183 source files · 1,460 functions · 41,837 LOC · haparchida.card/1 (1f48ec556406)",
+    "output": "docs_repository_visualisation/index.html#structure-series"
+  },
+  "boundaries": [
+    {
+      "id": "b-conv",
+      "label": "Converters (Zero Cross-Repo Imports)",
+      "wraps": [
+        "cde",
+        "ifc",
+        "vpdf",
+        "pdfmd",
+        "outlook"
+      ]
+    },
+    {
+      "id": "b-contract",
+      "label": "Contract Kit (4/4 OK)",
+      "wraps": [
+        "cardkit"
+      ]
+    },
+    {
+      "id": "b-hub",
+      "label": "Hub · haparchida-aec-orchestrator",
+      "wraps": [
+        "hub",
+        "agents",
+        "localai"
+      ]
+    },
+    {
+      "id": "b-out",
+      "label": "Linked Data & Human Oversight",
+      "wraps": [
+        "exports",
+        "human"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "cde",
+      "type": "backend",
+      "label": "haparchida-cde-json",
+      "sublabel": "28 .py · 179 fn · 5,735 LOC",
+      "pos": [
+        44,
+        76
+      ],
+      "size": [
+        236,
+        62
+      ],
+      "source_path": "haparchida-cde-json/cde_json/",
+      "explanation": "Converts ISO 19650 CDE registers, folder trees, BCF 2.1/3.0 archives, and OpenCDE snapshots into cde.project/1 + native haparchida.card/1."
+    },
+    {
+      "id": "ifc",
+      "type": "backend",
+      "label": "haparchida-ifc-json",
+      "sublabel": "22 .py · 199 fn · 7,912 LOC",
+      "pos": [
+        44,
+        162
+      ],
+      "size": [
+        236,
+        62
+      ],
+      "source_path": "haparchida-ifc-json/ifc_json/",
+      "explanation": "Extracts IfcBuildingStorey, IfcSpace, Qto/PSet areas, materials, and bSDD URIs into AI-compact flat JSON + native haparchida.card/1."
+    },
+    {
+      "id": "vpdf",
+      "type": "backend",
+      "label": "haparchida-vectorpdf-json",
+      "sublabel": "33 .py · 164 fn · 5,787 LOC",
+      "pos": [
+        44,
+        248
+      ],
+      "size": [
+        236,
+        62
+      ],
+      "source_path": "haparchida-vectorpdf-json/vectorpdf_json/",
+      "explanation": "Reads CAD OCG layers, title blocks (ISO 7200 / DIN 6771), plan zones, room labels, and chronological revisions into vectorpdf.drawing/1 + card."
+    },
+    {
+      "id": "pdfmd",
+      "type": "external",
+      "label": "haparchida-pdf-markdown",
+      "sublabel": "AGPL-3.0-only · 44 .py · 485 fn",
+      "pos": [
+        44,
+        334
+      ],
+      "size": [
+        236,
+        60
+      ],
+      "source_path": "haparchida-pdf-markdown/pdf_markdown/",
+      "explanation": "Optional external converter (AGPL-3.0, never imported) for 13-page-type specs, contracts, and reports -> Markdown + CSV + RAG chunks."
+    },
+    {
+      "id": "outlook",
+      "type": "external",
+      "label": "haparchida-outlook-markdown",
+      "sublabel": "MIT · 1 .bas · 43 fn · 915 LOC",
+      "pos": [
+        44,
+        416
+      ],
+      "size": [
+        236,
+        58
+      ],
+      "source_path": "haparchida-outlook-markdown/src/OutlookToMarkdown.bas",
+      "explanation": "Optional Windows Outlook macro exporting project emails to clean local Markdown notes read by the hub."
+    },
+    {
+      "id": "cardkit",
+      "type": "database",
+      "label": "haparchida.card/1 Kit",
+      "sublabel": "KIT.sha256 1f48ec556406 (4/4)",
+      "pos": [
+        368,
+        196
+      ],
+      "size": [
+        224,
+        92
+      ],
+      "source_path": "aec_orchestrator/contract/",
+      "explanation": "Byte-identical contract kit copied into all 4 core repos. Enforces provenance, origin:'observed'|'context'|'proposed', pseudonymization, and 0 PII/absolute-path leaks."
+    },
+    {
+      "id": "hub",
+      "type": "frontend",
+      "label": "aec_orchestrator (Hub)",
+      "sublabel": "55 .py · 390 fn · 10,685 LOC",
+      "pos": [
+        680,
+        102
+      ],
+      "size": [
+        244,
+        74
+      ],
+      "source_path": "aec_orchestrator/sync/",
+      "explanation": "Reconciles multi-discipline cards into _orchestrator/registry.json, events.jsonl, and _status.md. Conflicts never auto-resolve; --context closes the 0-echo loop."
+    },
+    {
+      "id": "agents",
+      "type": "messagebus",
+      "label": "Agent Kit & MCP (21 tools)",
+      "sublabel": "AGENTS.md · 8 stakeholder roles · UI",
+      "pos": [
+        680,
+        208
+      ],
+      "size": [
+        244,
+        70
+      ],
+      "source_path": "aec_orchestrator/mcp_server.py",
+      "explanation": "Vendor-neutral agent kit + 21-tool MCP Inspector server + offline dashboard for Claude, Gemini, Cursor, and Codex."
+    },
+    {
+      "id": "localai",
+      "type": "security",
+      "label": "Opt-in Local AI (127.0.0.1)",
+      "sublabel": "T1, T2, T4 · you approve",
+      "pos": [
+        680,
+        310
+      ],
+      "size": [
+        244,
+        70
+      ],
+      "source_path": "aec_orchestrator/adjudicate/",
+      "explanation": "Off by default. Loopback-only (127.0.0.1) adjudication with deterministic verification. Conflicts are strictly excluded; all proposals require human sign-off."
+    },
+    {
+      "id": "exports",
+      "type": "cloud",
+      "label": "ISO 21597 ICDD & W3C BOT",
+      "sublabel": ".icdd · JSON-LD · IDS/LOIN/SHACL",
+      "pos": [
+        1006,
+        118
+      ],
+      "size": [
+        244,
+        74
+      ],
+      "source_path": "aec_orchestrator/export.py",
+      "explanation": "Exports reconciled project truth as ISO 21597-1/-2 ICDD archives and W3C BOT/ICDD JSON-LD, and ingests IDS 1.0, LOINxml, and SHACL validation reports."
+    },
+    {
+      "id": "human",
+      "type": "security",
+      "label": "Human Decision Authority",
+      "sublabel": "decisions.jsonl · decision_graph.json",
+      "pos": [
+        1006,
+        268
+      ],
+      "size": [
+        244,
+        74
+      ],
+      "source_path": "aec_orchestrator/sync/decision_graph.py",
+      "explanation": "Architect / BIM Manager resolves every open question with --actor-role, --rationale-code, and --evidence-ref; persisted as append-only provenance."
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "cde",
+      "to": "cardkit",
+      "label": "card",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c2",
+      "from": "ifc",
+      "to": "cardkit",
+      "label": "card",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c3",
+      "from": "vpdf",
+      "to": "cardkit",
+      "label": "card",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c4",
+      "from": "pdfmd",
+      "to": "hub",
+      "label": "opt-in CLI/MCP",
+      "variant": "dashed"
+    },
+    {
+      "id": "c5",
+      "from": "outlook",
+      "to": "hub",
+      "label": "Markdown notes",
+      "variant": "dashed"
+    },
+    {
+      "id": "c6",
+      "from": "cardkit",
+      "to": "hub",
+      "label": "validated cards",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c7",
+      "from": "hub",
+      "to": "cardkit",
+      "label": "--context",
+      "variant": "dashed"
+    },
+    {
+      "id": "c8",
+      "from": "hub",
+      "to": "agents",
+      "label": "registry",
+      "variant": "default"
+    },
+    {
+      "id": "c9",
+      "from": "hub",
+      "to": "localai",
+      "label": "T1, T2, T4",
+      "variant": "security"
+    },
+    {
+      "id": "c10",
+      "from": "localai",
+      "to": "human",
+      "label": "proposals",
+      "variant": "security"
+    },
+    {
+      "id": "c11",
+      "from": "hub",
+      "to": "exports",
+      "label": "ICDD / BOT",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c12",
+      "from": "agents",
+      "to": "human",
+      "label": "questions",
+      "variant": "default"
+    },
+    {
+      "id": "c13",
+      "from": "human",
+      "to": "hub",
+      "label": "decide",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Zero-Import 6-Repo Series",
+      "items": [
+        "6 standalone repos (183 files, 1,460 functions, 41,837 LOC)",
+        "0 cross-repo Python imports verified by static AST boundary check",
+        "Byte-identical haparchida.card/1 kit pinned (1f48ec556406, 4/4)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Deterministic Reconciliation",
+      "items": [
+        "Observed facts never overwritten; --context fills gaps with 0-echo",
+        "Conflicts become explicit Q-xxxxxxxx open questions for humans",
+        "ISO 21597 ICDD (.icdd) & W3C BOT JSON-LD linked-data exports"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Standards & Local AI",
+      "items": [
+        "ISO 19650-1/-2/-4 + 7 role-code packs + 5 EU phase templates",
+        "Local AI off by default, 127.0.0.1 loopback only, never resolves conflicts",
+        "Every human decision is logged with its evidence"
+      ]
+    }
+  ]
+}

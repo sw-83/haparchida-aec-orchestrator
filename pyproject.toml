@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "haparchida-aec-orchestrator"
+dynamic = ["version"]
+description = "Reconciles the cards of the haparchida AEC converters (CDE registers, IFC models, vector PDF drawings) into one provenance-tracked project registry, with conflicts listed for the user and optional local-AI proposals"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.3,<3"]
+dev = ["jsonschema>=4.18"]
+
+[project.scripts]
+haparchida-aec-orchestrator = "aec_orchestrator.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "aec_orchestrator.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["aec_orchestrator*"]
+
+[tool.setuptools.package-data]
+aec_orchestrator = [
+    "contract/*.json",
+    "contract/*.md",
+    "contract/KIT.sha256",
+    "agent_kit/*.md",
+    "agent_kit/defaults/*.json",
+    "agent_kit/defaults/*.md",
+    "agent_kit/agents/*.md",
+    "agent_kit/hooks/*.json",
+    "agent_kit/mcp/*.json",
+    "agent_kit/mcp/*.md",
+    "agent_kit/skills/*/*.md",
+    "agent_kit/workflows/*.md",
+    "bench/*.json",
+    "monitor/*.html",
+]
