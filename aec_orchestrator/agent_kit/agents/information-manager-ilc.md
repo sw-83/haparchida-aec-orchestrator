@@ -1,7 +1,7 @@
 ---
 name: information-manager-ilc
 role: ISO 19650 Information Manager (ILC / MIDP 5C)
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-aec-orchestrator
 tools_controlled:
   - cde-json

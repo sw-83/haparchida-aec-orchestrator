@@ -136,7 +136,9 @@ def resolve_entity(
             resolved[key] = {"value": values if len(values) > 1 else values[0], "state": "agreed" if len(_pairs(recs)) > 1 else "single_source",
                              "claims": ids}
             continue
-        strong = [r for r in recs if r["confidence"] in STRONG]
+        # "unknown" is the absence of a statement: it never contradicts a source that does state a value
+        stated = [r for r in recs if r["value"] != "unknown"] or recs
+        strong = [r for r in stated if r["confidence"] in STRONG]
         if not strong:
             resolved[key] = {"value": None, "state": "unresolved", "claims": ids, "note": "only low-confidence claims"}
             continue

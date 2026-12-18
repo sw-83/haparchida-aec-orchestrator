@@ -22,7 +22,7 @@ Show where every converter and the hub stand, list the open questions the user h
    ```bash
    haparchida-aec-orchestrator questions --project /path/to/project
    ```
-   With MCP: `list_open_questions`. For each question show what is unclear, the values side by side with their sources, the possible answers, and how long it has waited. Use `list_outputs` and `read_output` (or the resource `haparchida://series/{tool}/file/{+path}`) when the user wants to see the evidence. **Never answer a question yourself.**
+   With MCP: `list_open_questions`. For each question show what is unclear, the values side by side with their sources, the possible answers, and how long it has waited. Use `list_outputs` and `read_output` (or the resource `haparchida://series/{tool}/file/{+path}`) when the user wants to see the evidence. If the question has a `mail_background`, show it too: what dated e-mails say about the same drawing. It is information for the user, not evidence that settles the question; an "AI reading" must be checked in the mail. **Never answer a question yourself.**
 
 4. **Record the user's answer:**
    ```bash
@@ -37,4 +37,6 @@ Show where every converter and the hub stand, list the open questions the user h
    ```bash
    haparchida-aec-orchestrator monitor --project /path/to/project
    ```
+   A decision with a `newer_mail` was made before the hub knew a mail that says something else. Show it to the user, who opens the mail and answers again with the same or another value; the note then goes away.
+
    Questions whose source changed show their old decisions as `superseded`. The "Questions over time" chart grows by one point when something changed.

@@ -13,7 +13,7 @@ from typing import Any
 from .. import __version__
 from ..adapters import HUB_TOOL
 from ..contract import card_check
-from ..monitor.collect import read_jsonl
+from ..monitor.collect import append_jsonl, read_jsonl
 
 EVENT_SCHEMA = "haparchida.event/1"
 EVENTS_FILE = "events.jsonl"
@@ -93,9 +93,5 @@ def append_events(ws: Any, events: list[dict[str, Any]]) -> int:
             continue
         known.add(event["event_id"])
         new.append(event)
-    if new:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            for event in new:
-                fh.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+    append_jsonl(path, new)
     return len(new)

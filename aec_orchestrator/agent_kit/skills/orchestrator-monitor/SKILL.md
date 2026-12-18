@@ -32,6 +32,8 @@ haparchida-aec-orchestrator questions --project /path/to/project
 
 With MCP: `list_open_questions` (or `haparchida://questions`). For each question show the text, the values side by side with their sources, the possible answers and the waiting time. To check the evidence, use `list_outputs` and `read_output` (text files inside the project, bounded).
 
+If a question has a `mail_background` (dated statements from e-mails about the same drawing) or a decision has a `newer_mail` (a mail the user could not have known when deciding), show it with its date, roles and mail ID. It is information for the user, not evidence that settles the question. An "AI reading" must be checked in the mail.
+
 ## Step 3: Record the user's answer
 
 ```bash
@@ -48,7 +50,7 @@ Decisions are appended to `_orchestrator/decisions.jsonl` (`haparchida.decision/
 With MCP: `run_converter` with the converter and inputs inside the project. The command comes from `_orchestrator/agent_settings.json`; the user confirms the exact command first. The result is a run handle `R-…`; poll `get_run`. Runs are logged in `_orchestrator/runs.jsonl`.
 
 - pdf-markdown (AGPL-3.0-only) runs only as a separate program and only when `mcp.include_optional_pdf_markdown` is true.
-- outlook-markdown is never run; the user runs the macro in Outlook.
+- outlook-markdown is never run: it reads private mail archives. The user runs `python3 -m outlook_markdown convert` and `brief`.
 - Set `mcp.hub.allow_runs` to `false` to switch runs off for a project.
 
 ## Step 5: History

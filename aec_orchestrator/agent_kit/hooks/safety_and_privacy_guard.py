@@ -35,10 +35,11 @@ LLM_URL_IN_CMD_RE = re.compile(
     r"(?:--llm-url(?:=|\s+)|HAPARCHIDA_AEC_ORCHESTRATOR_LLM_URL=)(['\"]?)(\S+)\1"
 )
 DESTRUCTIVE_PATTERNS = [
-    (re.compile(r"\brm\s+-(?:[a-zA-Z]*r[a-zA-Z]*f|[a-zA-Z]*f[a-zA-Z]*r)\b"), "recursive forced deletion (`rm -rf`)"),
+    (re.compile(r"\brm\b(?=[^\n;|&]*\s(?:-[a-zA-Z]*[rR]|--recursive\b))(?=[^\n;|&]*\s(?:-[a-zA-Z]*f|--force\b))"),
+     "recursive forced deletion (`rm -rf`)"),
     (re.compile(r"\brm\b[^\n]*(?:_history|_orchestrator|raw/)"), "deletion targeting _history, _orchestrator, or raw/"),
     (re.compile(r"\bgit\s+reset\s+--hard\b"), "destructive git reset --hard"),
-    (re.compile(r"\bgit\s+push\s+(?:--force|-f)\b"), "force push"),
+    (re.compile(r"\bgit\b[^\n;|&]*\spush\b[^\n;|&]*\s(?:--force|-[a-zA-Z]*f|\+\S)"), "force push"),
     (re.compile(r"\bDROP\s+TABLE\b", re.IGNORECASE), "SQL DROP TABLE"),
 ]
 

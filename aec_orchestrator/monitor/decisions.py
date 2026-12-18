@@ -16,7 +16,7 @@ from typing import Any
 
 from ..agent_kit.hooks._common import detect_privacy_leaks
 from ..lock import workspace_lock
-from .collect import Workspace, read_jsonl
+from .collect import Workspace, append_jsonl, read_jsonl
 from .questions import CUSTOM, DISMISS, latest_decisions
 
 DECISION_SCHEMA = "haparchida.decision/1"
@@ -90,6 +90,7 @@ def record_decision(
             and (not note or previous.get("note", "") == note)
             and (clean_role is None or previous.get("actor_role") == clean_role)
             and (clean_rationale is None or previous.get("rationale_code") == clean_rationale)
+            and (not clean_refs or previous.get("evidence_refs") == clean_refs)
         ):
             return previous, False
 
@@ -99,9 +100,11 @@ def record_decision(
         digest = hashlib.sha256(
             json.dumps([question["id"], value, dismiss, note, at, supersedes, len(existing)]).encode()
         ).hexdigest()
-        snapshot_values = question.get("values")
-        if detect_privacy_leaks(json.dumps(snapshot_values, ensure_ascii=False)):
-            snapshot_values = "(withheld: the values hold an e-mail address or a home path)"
+        def safe(value: Any, what: str) -> Any:
+            if detect_privacy_leaks(json.dumps(value, ensure_ascii=False)):
+                return f"(withheld: the {what} an e-mail address or a local path)"
+            return value
+
         entry: dict[str, Any] = {
             "schema": DECISION_SCHEMA,
             "decision_id": "D-" + digest[:12],
@@ -109,9 +112,9 @@ def record_decision(
             "question": {
                 "kind": question.get("kind"),
                 "tool": question.get("tool"),
-                "title": question.get("title"),
-                "source": question.get("source"),
-                "values": snapshot_values,
+                "title": safe(question.get("title"), "title holds"),
+                "source": safe(question.get("source"), "source holds"),
+                "values": safe(question.get("values"), "values hold"),
             },
             "value": value,
             "dismissed": dismiss,
@@ -127,8 +130,5 @@ def record_decision(
             entry["rationale_code"] = clean_rationale
         if clean_refs:
             entry["evidence_refs"] = clean_refs
-        path = decisions_path(ws)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+        append_jsonl(decisions_path(ws), [entry])
         return entry, True

@@ -1,7 +1,7 @@
 ---
 name: compliance-and-permit-auditor
 role: European Compliance, IDS/SHACL & AI Oversight Auditor
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-aec-orchestrator
 tools_controlled:
   - haparchida-aec-orchestrator

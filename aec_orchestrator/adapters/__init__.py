@@ -59,6 +59,62 @@ def file_time(path: Path) -> str:
     return ts.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def is_safe_text(text: str) -> bool:
+    """True when a card may hold this text: no e-mail address, no local path."""
+    return not card_check.EMAIL_RE.search(text) and not card_check.has_local_path(text)
+
+
+def redact_text(text: str) -> str:
+    return card_check.redact_local_paths(card_check.EMAIL_RE.sub("[redacted-email]", text))
+
+
+def _redacted(value: Any) -> Any:
+    if isinstance(value, str):
+        return value if is_safe_text(value) else redact_text(value)
+    if isinstance(value, list):
+        return [_redacted(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _redacted(v) for k, v in value.items()}
+    return value
+
+
+def _safe_subjects(subjects: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Subjects without e-mail addresses and local paths, and how many values were left out.
+
+    One such text would make the whole card invalid, and all its other facts would be lost.
+    """
+    kept, dropped = [], 0
+    for subject in subjects:
+        if not is_safe_text(subject["ref"]):
+            dropped += len(subject["claims"])
+            continue
+        claims = []
+        for c in subject["claims"]:
+            if _redacted(c["value"]) != c["value"]:
+                dropped += 1
+                continue
+            claims.append({k: v if k == "value" else _redacted(v) for k, v in c.items()})
+        kept.append({**subject, "claims": claims})
+    return kept, dropped
+
+
+def without_private_text(card: dict[str, Any]) -> dict[str, Any]:
+    """A converter's card without the values the kit's privacy check refuses.
+
+    Cards of earlier converter versions were written under a less strict check; their other facts stay usable.
+    The file itself is not changed."""
+    subjects, dropped = _safe_subjects(card["subjects"])
+    refs = {s["ref"] for s in subjects}
+    rest = {k: v if k in ("subjects", "outputs") else _redacted(v) for k, v in card.items()}
+    rest["subjects"] = subjects
+    rest["relations"] = [r for r in card["relations"] if r["from"] in refs and r["to"] in refs]
+    if dropped:
+        rest["warnings"] = [*rest["warnings"], f"hub: {dropped} value(s) with an e-mail address or a local path were left out"]
+    else:
+        rest["warnings"] = [*rest["warnings"], "hub: an e-mail address or a local path was cut out of the card's notes"]
+    return rest
+
+
 def claim(
     key: str,
     value: Any,
@@ -107,6 +163,10 @@ def make_card(
     relations: list[dict[str, Any]] | None = None,
     warnings: list[str] | None = None,
 ) -> dict[str, Any]:
+    subjects, dropped = _safe_subjects(subjects)
+    warnings = [_redacted(w) for w in warnings or []]
+    if dropped:
+        warnings.append(f"hub-adapter: {dropped} value(s) with an e-mail address or a local path were left out")
     card = {
         "schema": card_check.CARD_SCHEMA_ID,
         "card_id": "",
@@ -115,7 +175,7 @@ def make_card(
             "kind": kind,
             "doc_id": "",
             "sha256": sha256,
-            "filename": filename,
+            "filename": _redacted(filename),
             "size_bytes": size_bytes,
             "media_type": media_type,
             "inputs": [],

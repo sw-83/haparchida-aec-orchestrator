@@ -1,6 +1,6 @@
 {
   "schema": "haparchida.agent_settings/1",
-  "kit_version": "0.1.0",
+  "kit_version": "0.2.0",
   "default_language": "en",
   "governance": {
     "execution_mode": "plan_first",
@@ -123,11 +123,11 @@
     },
     "outlook-markdown": {
       "repo": "haparchida-outlook-markdown",
-      "cli": "OutlookToMarkdown.bas (VBA macro, run by the user in classic Outlook on Windows)",
+      "cli": "python3 -m outlook_markdown",
       "invocation": "manual",
       "license": "MIT",
       "optional_external": true,
-      "role": "Exports selected e-mails into one Markdown note each (YAML front matter: subject, date, thread, attachments, tags); read-only on Outlook",
+      "role": "Run by the user on an exported Outlook archive: one Markdown note per e-mail (YAML front matter: subject, date, thread, attachments, tags) and the mail background mail_context.jsonl; read-only on the archive",
       "input_extensions": [
         ".md"
       ],

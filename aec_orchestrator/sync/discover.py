@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..adapters import adapter_cards, converter_of, is_adapter_card
+from ..adapters import adapter_cards, converter_of, is_adapter_card, without_private_text
 from ..contract import card_check
 from ..monitor.collect import read_json
 
@@ -89,6 +89,9 @@ def discover(ws: Any) -> list[dict[str, Any]]:
                             "source": {}, "state": "invalid", "errors": ["not a JSON object"], "card": None})
             continue
         errors = card_check.validate_card(data)
+        if errors and all(e.endswith(" are not allowed in cards") for e in errors):      # e-mail addresses, absolute paths
+            data = without_private_text(data)
+            errors = card_check.validate_card(data)
         kind = "hub-adapter" if is_adapter_card(data) else "converter"
         entry = _entry(data, path=rel, native=None, kind=kind, errors=errors)
         if not errors:

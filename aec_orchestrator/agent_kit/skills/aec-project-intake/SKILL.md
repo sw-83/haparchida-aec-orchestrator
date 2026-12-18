@@ -13,7 +13,7 @@ Use this skill at the start of any project ingestion task to separate heterogene
 haparchida-aec-orchestrator agent status --project /path/to/project
 ```
 
-Confirm which converters are installed (`cde-json`, `ifc-json`, `vectorpdf-json`, optional `python3 -m pdf_markdown`). `outlook-markdown` shows as `[USER]`: it is an Outlook macro that the user runs, not a command.
+Confirm which converters are installed (`cde-json`, `ifc-json`, `vectorpdf-json`, optional `python3 -m pdf_markdown`). `outlook-markdown` shows as `[USER]`: the user runs it, because it reads private mail archives.
 
 ## Step 2: Classify Raw Project Files
 
@@ -25,7 +25,7 @@ Apply deterministic routing from `_orchestrator/agent_settings.json`:
 | `*.csv`, `*.tsv`, `*.xlsx`, `*.json` (document registers), `*.bcf`, `*.bcfzip`, `*.icdd`, openCDE JSON, ISO 19650 folder trees | `cde-json` (`haparchida-cde-json`) | `cde_out/` |
 | `*.pdf` with CAD drawings (large sheet size, high vector path density, OCG layers, title block / legend / scale bar, plan/section/elevation naming) | `vectorpdf-json` (`haparchida-vectorpdf-json`) | `vectorpdf_out/` |
 | `*.pdf` with prose, specifications, standards (DIN/EN/ISO), schedules, slides, or scanned reports | `python3 -m pdf_markdown convert` (`haparchida-pdf-markdown`, optional external) | `pdf_markdown_out/` |
-| `*.md` e-mail notes exported by `haparchida-outlook-markdown` (YAML front matter with `subject`, `thread`, `attachments`, tag `outlook`) | none: the user runs the Outlook macro (`OutlookToMarkdown.bas`) on Windows; agents only read the notes | `raw/mail/` |
+| `*.md` e-mail notes exported by `haparchida-outlook-markdown` (YAML front matter with `subject`, `thread`, `attachments`, tag `outlook`) | none: the user runs `python3 -m outlook_markdown convert`; agents only read the notes | `raw/mail/` |
 
 ## Step 3: Resolve Ambiguous PDFs
 

@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
+from ...contract import card_check
+
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 EXIT_ALLOW = 0
@@ -26,10 +28,7 @@ DECISION_EXIT = {
     "ask": EXIT_ASK,
 }
 
-_ABS_HOME_RE = re.compile(
-    r"(?:/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\)"
-)
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_EMAIL_RE = re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}")  # also names and domains with umlauts
 
 
 def is_loopback_url(url: str) -> tuple[bool, str]:
@@ -49,12 +48,12 @@ def is_loopback_url(url: str) -> tuple[bool, str]:
 
 
 def detect_privacy_leaks(text: str) -> list[str]:
-    """Detect absolute user home paths or email addresses in serialized text."""
+    """Detect absolute or personal file paths (the contract kit's rule) and e-mail addresses in text or JSON."""
     leaks: list[str] = []
     if not text:
         return leaks
-    if _ABS_HOME_RE.search(text):
-        leaks.append("contains an absolute user home path")
+    if card_check.has_local_path(text) or card_check.has_local_path(text.replace("\\\\", "\\")):
+        leaks.append("contains an absolute file path")
     if _EMAIL_RE.search(text):
         leaks.append("contains an email address")
     return leaks

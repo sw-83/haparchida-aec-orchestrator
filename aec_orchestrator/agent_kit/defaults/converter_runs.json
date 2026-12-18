@@ -1,6 +1,6 @@
 {
   "schema": "haparchida.converter_runs/1",
-  "about": "How the inspector may run a converter after the user confirms. Arguments are built from these recipes only; flags must be in allowed_flags (checked against tests/data/series_cli.json). outlook-markdown is a manual Outlook macro and is never run.",
+  "about": "How the inspector may run a converter after the user confirms. Arguments are built from these recipes only; flags must be in allowed_flags (checked against tests/data/series_cli.json). outlook-markdown reads private mail archives; the user runs it, the inspector never does.",
   "runs": {
     "cde-json": {
       "output_key": "cde",

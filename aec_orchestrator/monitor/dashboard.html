@@ -334,7 +334,7 @@ code.cmd { display: block; white-space: pre-wrap; word-break: break-all; font-si
       row("last run", t.last_run ? fmtTime(t.last_run) : "–");
       row("open questions", t.open_questions || 0);
       for (var k in (t.counts || {})) row(k.replace(/_/g, " "), t.counts[k]);
-      if (t.manual) row("run by", "you (Outlook)");
+      if (t.manual) row("run by", "you");
     }
     c.appendChild(dl);
     (t.warnings || []).forEach(function (w) { c.appendChild(el("div", { "class": "small" }, "▲ " + w)); });
@@ -372,6 +372,31 @@ code.cmd { display: block; white-space: pre-wrap; word-break: break-all; font-si
     sel.value = values.indexOf(cur) >= 0 ? cur : "";
   }
 
+  /* Mail background (outlook_markdown.context/1): information beside a question or decision, never a question itself. */
+  function mailLine(m) {
+    var who = (m.from_role || "role not set") + " → " + ((m.to_roles || []).filter(Boolean).join(", ") || "role not set"), notes = [];
+    if (m.revision && m.key !== "revision") notes.push("revision " + m.revision);
+    if (m.applies_from) notes.push((m.announced ? "announced, applies from " : "applies from ") + m.applies_from);
+    if (m.approver === false) notes.push("sender is not an approving party");
+    if (m.read_by === "ai") notes.push("AI reading, check the mail");
+    return (m.sent ? m.sent.slice(0, 10) : "no date") + " · mail " + m.mail_id + " · " + who + " · " + m.key + " = " + m.value + (notes.length ? " (" + notes.join("; ") + ")" : "");
+  }
+  function mailBackground(b) {
+    var d = el("details", { "class": "small" });
+    d.appendChild(el("summary", null, "Mail background (" + (b.statements.length + (b.more || 0)) + ")"));
+    b.statements.forEach(function (m) { d.appendChild(el("div", null, mailLine(m))); });
+    if (b.more) d.appendChild(el("div", { "class": "muted" }, "and " + b.more + " earlier"));
+    return d;
+  }
+  function newerMail(h) {
+    var d = el("div", { "class": "small" });
+    d.appendChild(el("strong", null, h.reason === "imported_later" ? "▲ Mail imported after your decision" : h.reason === "applies_now" ? "▲ Mail in force since your decision" : "▲ Newer mail than your decision"));
+    d.appendChild(el("div", null, mailLine(h.statement)));
+    d.appendChild(el("div", { "class": "muted" }, "Your answer stays valid until you change it. To keep it:"));
+    d.appendChild(el("code", { "class": "cmd" }, h.command));
+    return d;
+  }
+
   function questionCard(q) {
     var c = el("div", { "class": "card q" });
     var hd = el("header");
@@ -398,6 +423,8 @@ code.cmd { display: block; white-space: pre-wrap; word-break: break-all; font-si
       c.appendChild(el("div", { "class": "small" }, (q.decision.dismissed ? "Dismissed" : "Answered: " + q.decision.value) +
         " · " + fmtTime(q.decision.at) + (q.decision.note ? " · note: " + q.decision.note : "")));
     }
+    if (q.newer_mail) c.appendChild(newerMail(q.newer_mail));
+    if (q.mail_background) c.appendChild(mailBackground(q.mail_background));
     var answers = el("div", { "class": "answers" });
     var custom = el("input", { type: "text", placeholder: "your own value", "aria-label": "Your own value" });
     custom.style.display = "none";
@@ -432,6 +459,7 @@ code.cmd { display: block; white-space: pre-wrap; word-break: break-all; font-si
           callTool("dashboard_record_decision", args).then(function (res) {
             var sc = res && res.structuredContent;
             if (res && res.isError) { status.textContent = " " + textOf(res); ok.disabled = false; return; }
+            if (sc && sc.recorded === false && !sc.snapshot) { status.textContent = " not saved: " + (sc.message || "refused"); ok.disabled = false; return; }
             status.textContent = " saved";
             if (sc && sc.snapshot) render(sc.snapshot); else refresh();
           }, function (err) { status.textContent = " failed: " + err; ok.disabled = false; });
@@ -516,6 +544,7 @@ code.cmd { display: block; white-space: pre-wrap; word-break: break-all; font-si
       c.appendChild(document.createTextNode(" · " + d.question_id + " · " + fmtTime(d.at) + " · " + d.status + " · via " + (d.via || "?")));
       if (d.question && d.question.title) c.appendChild(el("div", { "class": "muted" }, d.question.title));
       if (d.note) c.appendChild(el("div", null, "Note: " + d.note));
+      if (d.newer_mail) c.appendChild(newerMail(d.newer_mail));
       dl.appendChild(c);
     });
 

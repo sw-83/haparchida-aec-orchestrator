@@ -1,7 +1,7 @@
 ---
 name: handover-aim-dbl-specialist
 role: PIM-to-AIM Handover, EU DBL & ICDD Specialist
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-aec-orchestrator
 tools_controlled:
   - haparchida-aec-orchestrator

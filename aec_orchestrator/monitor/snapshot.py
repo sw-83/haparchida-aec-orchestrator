@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import json
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,8 +17,9 @@ from .. import __version__
 from ..agent_tools import validate_settings_dict
 from ..contract import card_check
 from ..kit_tools import CANONICAL_KIT
-from .collect import Workspace, collect_series, read_jsonl
+from .collect import Workspace, append_jsonl, collect_series, read_jsonl
 from .decisions import load_decisions
+from .mail_context import CONTEXT_FILE, attach
 from .questions import build_questions, decision_states
 from .runs import load_runs
 
@@ -32,8 +32,16 @@ def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-# Native flags that the registry judges itself once it exists (cross-tool comparisons).
-REGISTRY_REPLACES = {"cde_discrepancy"}
+# cde-json's status comparisons: the registry compares the same values itself once it exists.
+# Its other discrepancies (for example one revision with two contents) stay questions.
+REGISTRY_REPLACES = {"status_mismatch_register_vs_plankopf"}
+
+
+def _registry_judges(flag: dict[str, Any]) -> bool:
+    if flag.get("kind") != "cde_discrepancy":
+        return False
+    type_ = flag.get("discrepancy_type")
+    return type_ in REGISTRY_REPLACES if type_ else "status" in str(flag.get("title") or "").split(": ", 1)[-1]
 
 
 def registry_linked_notes(registry: dict[str, Any]) -> set[str]:
@@ -77,7 +85,7 @@ def build_snapshot(ws: Workspace, *, now: str | None = None) -> dict[str, Any]:
             flags_before = tile.get("flags") or []
             tile["flags"] = [
                 f for f in flags_before
-                if f.get("kind") not in REGISTRY_REPLACES
+                if not _registry_judges(f)
                 # a note that sync linked is no longer a question, even when cde-json did not link it
                 and not (f.get("kind") == "mail_unlinked" and str(f.get("source") or "").rsplit("/", 1)[-1] in linked_notes)
             ]
@@ -95,12 +103,14 @@ def build_snapshot(ws: Workspace, *, now: str | None = None) -> dict[str, Any]:
         tile.pop("flags", None)
         tile["open_questions"] = sum(1 for q in questions if q["tool"] == tile["tool"] and q["state"] == "open")
         if tile["present"] and tile["state"] == "needs_you" and tile["open_questions"] == 0:
-            tile["state"] = "ok"
+            tile["state"] = "warning" if tile.get("warnings") else "ok"
 
     state_counts = Counter(q["state"] for q in questions)
     open_qs = [q for q in questions if q["state"] == "open"]
     runs = load_runs(ws)
     settings_problems = validate_settings_dict(ws.settings) if ws.settings_source != "defaults" else []
+    if ws.settings_error:
+        settings_problems = [ws.settings_error, *settings_problems]
     hub = {
         "tool": "aec-orchestrator",
         "version": __version__,
@@ -121,15 +131,19 @@ def build_snapshot(ws: Workspace, *, now: str | None = None) -> dict[str, Any]:
         "oldest_waiting": min((q["waiting_since"] for q in open_qs if q["waiting_since"]), default=None),
     }
     history = load_history(ws)
+    generated_at = now or _now()
+    states = decision_states(decisions, questions)
+    mail_info = attach(ws.path(ws.output_rel("outlook_markdown", "raw/mail")) / CONTEXT_FILE, registry, questions, states, generated_at)
     return {
         "schema": MONITOR_SCHEMA,
-        "generated_at": now or _now(),
+        "generated_at": generated_at,
         "workspace": ws.name,
         "hub": hub,
         "series": tiles,
         "questions": questions,
         "question_counts": {s: state_counts.get(s, 0) for s in ("open", "decided", "dismissed")},
-        "decisions": decision_states(decisions, questions)[:200],
+        "decisions": states[:200],
+        "mail_context": mail_info,
         "ai_oversight": {
             "proposals_total": len(proposals),
             "proposals_verified": sum(1 for p in proposals if p.get("state") == "proposed_verified"),
@@ -157,7 +171,7 @@ def history_point(snapshot: dict[str, Any]) -> dict[str, Any]:
         "open": counts["open"],
         "decided": counts["decided"],
         "dismissed": counts["dismissed"],
-        "decisions": len(snapshot["decisions"]),
+        "decisions": snapshot["ai_oversight"]["human_decisions"],
         "series": {t["tool"]: dict(t.get("counts") or {}) for t in snapshot["series"] if t["present"]},
     }
 
@@ -183,9 +197,6 @@ def record_history(ws: Workspace, snapshot: dict[str, Any]) -> bool:
         if last == point:
             return False
     row = {"at": snapshot["generated_at"], **point}
-    path = history_path(ws)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+    append_jsonl(history_path(ws), [row])
     snapshot["history"] = (history + [row])[-HISTORY_MAX_POINTS:]
     return True

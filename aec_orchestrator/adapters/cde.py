@@ -10,13 +10,11 @@ from typing import Any
 from ..contract import card_check
 from ..monitor.collect import read_json
 from ..project_profile import load_project_profile
-from . import claim, file_time, make_card, pointer, status_value, utc_z
+from . import claim, file_time, is_safe_text, make_card, pointer, redact_text, status_value, utc_z
 
 SCHEMA = "cde.project/1"
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 _LEVEL_RE = re.compile(card_check.vocab()["level_code"]["pattern"])
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_ABS_PATH_RE = re.compile(r"^(?:/(?:Users|home|root|var|tmp|private|Volumes|mnt|opt|etc)/|[A-Za-z]:[\\/]|\\\\)")
 
 
 def _text(value: Any) -> str:
@@ -24,16 +22,13 @@ def _text(value: Any) -> str:
 
 
 def _safe_str(value: str) -> bool:
-    return bool(value) and not _EMAIL_RE.search(value) and not _ABS_PATH_RE.match(value)
+    return bool(value) and is_safe_text(value)
 
 
 def _safe_raw(value: Any) -> Any:
     if not isinstance(value, str):
         return value
-    cleaned = _EMAIL_RE.sub("[redacted-email]", value)
-    if _ABS_PATH_RE.match(cleaned):
-        return Path(cleaned.replace("\\", "/")).name
-    return cleaned
+    return redact_text(value)
 
 
 def _container_claims(

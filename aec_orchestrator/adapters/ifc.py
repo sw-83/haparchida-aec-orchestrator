@@ -139,13 +139,16 @@ def _basis(name: str) -> str | None:
 def _space_role(element: dict[str, Any], attrs: dict[str, Any], model_discipline: str | None) -> str:
     if model_discipline in _MEP_DISCIPLINES:
         return "mep_space"
-    obj_type = _text(attrs.get("ObjectType") or attrs.get("PredefinedType")).lower()
+    # compact JSON has both as fields of the element; the spatial tree of the manifest has them in `attributes`
+    obj_type = " ".join(_text(v) for v in (element.get("object_type") or attrs.get("ObjectType"),
+                                           element.get("predefined_type") or attrs.get("PredefinedType"))).lower()
     if any(tok in obj_type for tok in ("mep", "hvac", "plenum", "mechanical", "electrical", "analytical")):
         return "mep_space"
     properties = element.get("properties") or {}
     for pset_name in properties:
+        # sets of the IFC standard such as Pset_SpaceThermalRequirements also belong to ordinary rooms
         low = str(pset_name).lower()
-        if any(tok in low for tok in _MEP_PSET_TOKENS):
+        if not str(pset_name).startswith("Pset_") and any(tok in low for tok in _MEP_PSET_TOKENS):
             return "mep_space"
     return "architectural_room"
 
@@ -163,8 +166,8 @@ def _area(element: dict[str, Any], area_scale: float | None) -> tuple[float | No
             return None
         if is_si:
             return number
-        if area_scale is None:
-            return None
+        if area_scale is None or (isinstance(raw_slot, dict) and raw_slot.get("unit")):
+            return None  # the value has a unit of its own that could not be converted
         return number * area_scale
 
     quantities = element.get("quantities") or {}
@@ -271,12 +274,19 @@ def _georef_claims(manifest: dict[str, Any]) -> list[dict[str, Any]]:
 
     if mc_list:
         mc0 = mc_list[0]
-        for src_k, dst_k in (("Eastings", "geo.eastings"), ("Northings", "geo.northings"), ("OrthogonalHeight", "geo.orthogonal_height_m")):
+        # IFC stores these in the MapUnit of the target CRS (else the project length unit): convert to metres
+        map_scale = mc0.get("map_unit_scale")
+        if isinstance(map_scale, (int, float)) and not isinstance(map_scale, bool) and map_scale > 0:
+            map_scale, map_conf = float(map_scale), "exact"
+        else:
+            map_scale, map_conf = len_scale, "medium"  # older manifest without map_unit_scale
+        unreadable = mc0.get("map_unit_source") == "unreadable"  # a MapUnit nobody can convert: no metre claims
+        for src_k, dst_k in () if unreadable else (("Eastings", "geo.eastings"), ("Northings", "geo.northings"), ("OrthogonalHeight", "geo.orthogonal_height_m")):
             val = mc0.get(src_k)
             if isinstance(val, (int, float)) and not isinstance(val, bool):
-                out.append(claim(dst_k, card_check.round_si(float(val)), val, unit="m",
+                out.append(claim(dst_k, card_check.round_si(float(val) * map_scale), val, unit="m",
                                  method=f"adapter.ifc:georeferencing.map_conversions.{src_k}",
-                                 evidence=pointer("georeferencing", "map_conversions", 0, src_k), confidence="exact"))
+                                 evidence=pointer("georeferencing", "map_conversions", 0, src_k), confidence=map_conf))
         out.append(claim("geo.lo_georef", "LoGeoRef50", "IfcMapConversion",
                          method="adapter.ifc:georeferencing.lo_georef",
                          evidence=pointer("georeferencing", "map_conversions", 0), confidence="high", origin="derived"))
@@ -407,7 +417,7 @@ def _model_card(ws: Any, path: Path) -> dict[str, Any] | None:
                 claims.append(claim("building.id", building, building, method="adapter.ifc:spatial_tree.building",
                                     evidence=pointer(*where), confidence="exact"))
             role = _space_role(element, attrs, model_discipline)
-            claims.append(claim("space.role", role, attrs.get("ObjectType") or model_discipline or role,
+            claims.append(claim("space.role", role, element.get("object_type") or attrs.get("ObjectType") or model_discipline or role,
                                 method="adapter.ifc:space.role", evidence=pointer(*where), confidence="medium", origin="derived"))
             name = _text(node.get("name"))
             long_name = _text(attrs.get("LongName") or node.get("long_name"))

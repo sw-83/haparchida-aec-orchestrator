@@ -36,7 +36,7 @@ from typing import Any
 
 from ..agent_kit import AGENT_KIT_DIR
 from ..agent_tools import split_command
-from .collect import Workspace, read_jsonl, resolve_inside
+from .collect import Workspace, append_jsonl, read_jsonl, resolve_inside
 
 RUN_SCHEMA = "haparchida.run/1"
 RUNS_FILE = "runs.jsonl"
@@ -48,7 +48,7 @@ RECIPES_PATH = AGENT_KIT_DIR / "defaults" / "converter_runs.json"
 STOPPED_BY_EXIT = "the server stopped while the run was going; run it again"
 SERVER_GONE = "the server that started it is no longer running; run it again"
 TOO_OLD = "no result after the time limit; the server that started it has probably stopped; run it again"
-NEVER_RUN = {"outlook-markdown": "outlook-markdown is a manual Outlook macro; run it yourself in Outlook."}
+NEVER_RUN = {"outlook-markdown": "outlook-markdown reads private mail archives; run it yourself (python3 -m outlook_markdown)."}
 
 
 def load_recipes() -> dict[str, Any]:
@@ -88,6 +88,8 @@ def plan_run(
     if tool not in recipes:
         raise ValueError(f"unknown converter {tool!r}; choose one of {', '.join(sorted(recipes))}")
     recipe = recipes[tool]
+    if ws.settings_error:  # the file may switch runs off: do not guess
+        raise ValueError(f"runs are off until the project settings are repaired: {ws.settings_error}")
     if not runs_allowed(ws):
         raise ValueError("runs are switched off in this project (mcp.hub.allow_runs is false)")
     needs = recipe.get("requires_setting")
@@ -172,10 +174,12 @@ def runs_path(ws: Workspace) -> Path:
 
 
 def _append(ws: Workspace, entry: dict[str, Any]) -> None:
-    path = runs_path(ws)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+    append_jsonl(runs_path(ws), [entry])
+
+
+def _host_id() -> str:
+    """A short hash that only says "the same computer": the log never holds the computer's name."""
+    return "host-" + hashlib.sha256(socket.gethostname().encode("utf-8", "replace")).hexdigest()[:12]
 
 
 def _pid_alive(pid: int) -> bool:
@@ -221,7 +225,7 @@ def abort_reason(run: dict[str, Any], now: datetime | None = None) -> str | None
     if run.get("status") != "running":
         return None
     pid = run.get("server_pid")
-    if isinstance(pid, int) and run.get("server_host") == socket.gethostname() and not _pid_alive(pid):
+    if isinstance(pid, int) and run.get("server_host") in {_host_id(), socket.gethostname()} and not _pid_alive(pid):
         return SERVER_GONE
     started = _parse_time(run.get("started_at"))
     limit = timedelta(seconds=RUN_TIMEOUT_SECONDS + ABORT_GRACE_SECONDS)
@@ -291,7 +295,7 @@ def start_run(
         "schema": RUN_SCHEMA,
         "run_id": run_id,
         "tool": plan["tool"],
-        "command": plan["display"],
+        "command": _redact(plan["display"], ws),
         "inputs": plan["inputs"],
         "output_dir": plan["output_dir"],
         "status": "running",
@@ -299,7 +303,7 @@ def start_run(
         "via": via,
         "started_at": started,
         "server_pid": os.getpid(),
-        "server_host": socket.gethostname(),
+        "server_host": _host_id(),
         "server_started_at": SERVER_STARTED_AT,
     }
     _append(ws, entry)
@@ -309,7 +313,8 @@ def start_run(
         status, code, tail = "failed", None, ""
         try:
             proc = subprocess.Popen(
-                plan["argv"], cwd=ws.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+                plan["argv"], cwd=ws.root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8", errors="replace",  # the server's own stdin carries the MCP messages
             )
         except OSError as exc:
             proc, tail = None, f"could not start: {exc}"
@@ -325,6 +330,9 @@ def start_run(
                 proc.kill()
                 proc.communicate()
                 tail = f"stopped after {timeout:.0f} s"
+            except Exception as exc:  # never leave a run on "running"
+                proc.kill()
+                status, tail = "failed", f"the output could not be read: {type(exc).__name__}: {exc}"
             finally:
                 with _ACTIVE_LOCK:
                     stopped_by_exit = _ACTIVE.pop(run_id, None) is None

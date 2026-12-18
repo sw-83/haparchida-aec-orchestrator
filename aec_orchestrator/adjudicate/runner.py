@@ -10,6 +10,7 @@ from typing import Any, Callable
 from .. import __version__
 from ..contract import card_check
 from ..llm.client import LocalLlmClient
+from ..monitor.collect import append_jsonl
 from .tasks import PROMPT_HASH, SYSTEM_PROMPT, build_tasks
 from .verify import verify_proposal
 
@@ -41,11 +42,7 @@ def load_proposals(ws: Any) -> list[dict[str, Any]]:
 def _append_proposals(ws: Any, records: list[dict[str, Any]]) -> int:
     if not records:
         return 0
-    path = proposals_path(ws)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        for rec in records:
-            fh.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
+    append_jsonl(proposals_path(ws), records)
     return len(records)
 
 

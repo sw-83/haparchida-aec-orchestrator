@@ -1,7 +1,7 @@
 ---
 name: cde-lifecycle-specialist
 role: CDE & ISO 19650 Lifecycle Specialist
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-cde-json
 tools_controlled:
   - cde-json

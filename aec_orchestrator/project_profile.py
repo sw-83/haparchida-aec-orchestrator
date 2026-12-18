@@ -9,6 +9,7 @@ and non-PII pseudonymization salt. Standard library only.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -43,47 +44,52 @@ def load_project_profile(workspace_root: Path | None) -> dict[str, Any]:
     settings_path = orch / "agent_settings.json"
     if settings_path.is_file():
         try:
-            settings = json.loads(settings_path.read_text(encoding="utf-8"))
-            iso = settings.get("iso19650") or {}
-            if isinstance(iso, dict):
-                if isinstance(iso.get("role_table"), str) and iso["role_table"]:
-                    profile["national_annex"] = iso["role_table"]
-                if isinstance(iso.get("role_overrides"), dict):
-                    profile["role_overrides"] = dict(iso["role_overrides"])
-        except Exception:
-            pass
+            settings = json.loads(settings_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            settings = None  # the monitor reports unreadable settings
+        iso = settings.get("iso19650") if isinstance(settings, dict) else None
+        if isinstance(iso, dict):
+            if isinstance(iso.get("role_table"), str) and iso["role_table"]:
+                profile["national_annex"] = iso["role_table"]
+            if isinstance(iso.get("role_overrides"), dict):
+                profile["role_overrides"] = dict(iso["role_overrides"])
 
     # Explicit `_orchestrator/project_profile.json` takes precedence
     prof_path = orch / PROFILE_FILE
     if prof_path.is_file():
+        where = f"_orchestrator/{PROFILE_FILE}"
         try:
-            raw = json.loads(prof_path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                # Support legacy benchmark alias keys if canonical keys are omitted
-                for alias, canonical in (
-                    ("phase_framework", "phase_template"),
-                    ("level_convention", "storey_numbering_convention"),
-                ):
-                    if canonical not in raw and alias in raw and raw[alias] is not None:
-                        profile[canonical] = raw[alias]
-                for key in (
-                    "national_annex",
-                    "phase_template",
-                    "storey_numbering_convention",
-                    "ground_level_code",
-                    "area_standard",
-                    "vertical_datum",
-                    "container_id_regex",
-                    "provenance_salt",
-                ):
-                    if key in raw and raw[key] is not None:
-                        profile[key] = raw[key]
-                if isinstance(raw.get("role_overrides"), dict):
-                    merged = dict(profile["role_overrides"])
-                    merged.update(raw["role_overrides"])
-                    profile["role_overrides"] = merged
-        except Exception:
-            pass
+            raw = json.loads(prof_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"{where} cannot be read: {type(exc).__name__}: {exc}".replace(str(workspace_root), ".")) from None
+        if not isinstance(raw, dict):
+            raise ValueError(f"{where} must hold a JSON object")
+        # Support legacy benchmark alias keys if canonical keys are omitted
+        for alias, canonical in (
+            ("phase_framework", "phase_template"),
+            ("level_convention", "storey_numbering_convention"),
+        ):
+            if canonical not in raw and alias in raw and raw[alias] is not None:
+                profile[canonical] = raw[alias]
+        for key in (
+            "national_annex",
+            "phase_template",
+            "storey_numbering_convention",
+            "ground_level_code",
+            "area_standard",
+            "vertical_datum",
+            "container_id_regex",
+            "provenance_salt",
+        ):
+            if key in raw and raw[key] is not None:
+                profile[key] = raw[key]
+        if isinstance(raw.get("role_overrides"), dict):
+            profile["role_overrides"] = {**profile["role_overrides"], **raw["role_overrides"]}
+        if profile["container_id_regex"] is not None:
+            try:
+                re.compile(profile["container_id_regex"])
+            except (re.error, TypeError) as exc:
+                raise ValueError(f"{where}: container_id_regex is not a valid pattern: {exc}") from None
 
     return profile
 

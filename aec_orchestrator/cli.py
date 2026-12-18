@@ -211,8 +211,11 @@ def _cmd_monitor(args: argparse.Namespace) -> int:
         record_history(ws, snap)
     if args.html is not None:
         out = Path(args.html)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(render_file(snap), encoding="utf-8")
+        try:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(render_file(snap), encoding="utf-8")
+        except OSError as exc:
+            raise ValueError(f"cannot write {out}: {exc.strerror or exc}") from None
         print(f"wrote {out} (open it in a browser; it loads nothing from the network)")
     if args.json:
         print(json.dumps(snap, indent=2, ensure_ascii=False, sort_keys=True))
@@ -229,6 +232,12 @@ def _cmd_monitor(args: argparse.Namespace) -> int:
     print(f"  {'aec-orchestrator':17s} kit {hub['kit_hash'][:12]} {'OK' if hub['kit_ok'] else 'FAIL'}, settings {hub['settings']}")
     if hub.get("runs_aborted"):
         print(f"{hub['runs_aborted']} converter run(s) aborted (the server that started them stopped); run them again.")
+    mail = snap["mail_context"]
+    if mail["present"]:
+        print(f"Mail background: {mail['statements']} statement(s), mails up to {mail['last_mail'][:10] or 'unknown date'}"
+              + (f", {mail['skipped']} line(s) skipped" if mail["skipped"] else "") + (f"; {mail['problem']}" if mail["problem"] else ""))
+        if mail["decisions_with_newer_mail"]:
+            print(f"Decisions with newer mails: {mail['decisions_with_newer_mail']} (run 'questions' to see them)")
     if qc["open"]:
         print("Run 'haparchida-aec-orchestrator questions --project <folder>' to see what waits for you.")
     return 0
@@ -236,6 +245,7 @@ def _cmd_monitor(args: argparse.Namespace) -> int:
 
 def _cmd_questions(args: argparse.Namespace) -> int:
     from .monitor import Workspace, build_snapshot
+    from .monitor.mail_context import statement_text
 
     snap = build_snapshot(Workspace.open(args.project))
     qs = [q for q in snap["questions"] if args.all or q["state"] == "open"]
@@ -244,7 +254,6 @@ def _cmd_questions(args: argparse.Namespace) -> int:
         return 0
     if not qs:
         print("Nothing is waiting for you." if not args.all else "No questions.")
-        return 0
     for q in qs:
         print(f"{q['id']}  [{q['state']}] {q['tool']} · {q['title']}")
         print(f"    {q['text']}")
@@ -253,8 +262,30 @@ def _cmd_questions(args: argparse.Namespace) -> int:
         answers = [o["value"] for o in q["options"] if o["kind"] in {"value", "option"}]
         if answers:
             print(f"    answers: {', '.join(answers)}  (or your own value, or --dismiss)")
+        _print_mails(q)
         print(f"    waiting since {q['waiting_since'] or '-'}; {q['decide_command']}")
+    newer = [q for q in snap["questions"] if q.get("newer_mail")]
+    if newer:
+        print(f"\nDecisions with newer mails: {len(newer)} (your answers stay valid until you change them)")
+    for q in newer:
+        hint = q["newer_mail"]
+        late = {"imported_later": "  (imported after your decision)", "applies_now": "  (in force since then)"}.get(hint["reason"], "")
+        print(f"{q['id']}  {q['subject'] or q['source']} · {q['key']} = {q['decision']['value']}, decided {str(q['decision']['at'])[:10]}")
+        print(f"    {statement_text(hint['statement'])}{late}")
+        print(f"    to keep your answer: {hint['command']}")
     return 0
+
+
+def _print_mails(question: dict) -> None:
+    from .monitor.mail_context import statement_text
+
+    background = question.get("mail_background")
+    if background:
+        print("    mail background:")
+        for row in background["statements"]:
+            print(f"      {statement_text(row)}")
+        if background["more"]:
+            print(f"      and {background['more']} earlier")
 
 
 def _cmd_decide(args: argparse.Namespace) -> int:

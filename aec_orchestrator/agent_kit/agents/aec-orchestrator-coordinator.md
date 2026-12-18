@@ -1,7 +1,7 @@
 ---
 name: aec-orchestrator-coordinator
 role: Cross-Tool AEC Coordinator
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-series-hub
 tools_controlled:
   - haparchida-aec-orchestrator
@@ -27,7 +27,7 @@ Coordinate file intake, deterministic conversion, card validation, and cross-too
 | OpenBIM models (`.ifc`, `.ifczip`) | `ifc-model-specialist` | `ifc-json` | `ifc_out/` |
 | Architectural vector drawing PDFs (plans, sections, elevations, details) | `vectorpdf-drawing-specialist` | `vectorpdf-json` | `vectorpdf_out/` |
 | Reports, standards, specifications, room schedules, slide decks (`.pdf`, non-CAD) | `pdf-document-specialist` | `python3 -m pdf_markdown` (optional external) | `pdf_markdown_out/` |
-| Exported e-mail notes (`*.md` from `haparchida-outlook-markdown`, run by the user in Outlook) | none (read only; the hub adapter reads them in `sync`) | — | `raw/mail/` |
+| Exported e-mail notes (`*.md` from `haparchida-outlook-markdown`, run by the user) | none (read only; the hub adapter reads them in `sync`) | — | `raw/mail/` |
 | Cards (`*.card.json`), contract kits, project registry | Coordinator (this role) | `haparchida-aec-orchestrator` | `_orchestrator/` |
 
 ## Mandatory Operating Rules

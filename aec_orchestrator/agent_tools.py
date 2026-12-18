@@ -101,8 +101,8 @@ def validate_settings_dict(data: Any, *, kit_root: Path = AGENT_KIT_DIR) -> list
 
 def validate_settings_file(path: Path, *, kit_root: Path = AGENT_KIT_DIR) -> list[str]:
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
         return [f"could not read JSON: {exc}"]
     return validate_settings_dict(data, kit_root=kit_root)
 
@@ -265,7 +265,7 @@ def probe_series_tools(settings: dict[str, Any] | None = None) -> dict[str, dict
         resolved: str | None = None
 
         if manual:
-            pass  # run by the user outside any shell (for example an Outlook macro); nothing to probe
+            pass  # run by the user, often on another computer; nothing to probe
         elif key == "aec-orchestrator":
             available = True
             resolved = shutil.which(parts[0]) if parts else sys.executable

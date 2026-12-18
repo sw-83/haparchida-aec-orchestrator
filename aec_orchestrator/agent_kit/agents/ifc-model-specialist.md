@@ -1,7 +1,7 @@
 ---
 name: ifc-model-specialist
 role: OpenBIM IFC Model Specialist
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-ifc-json
 tools_controlled:
   - ifc-json

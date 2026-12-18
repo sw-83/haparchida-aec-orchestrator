@@ -1,7 +1,7 @@
 ---
 name: vectorpdf-drawing-specialist
 role: Vector PDF Drawing Specialist
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-vectorpdf-json
 tools_controlled:
   - vectorpdf-json

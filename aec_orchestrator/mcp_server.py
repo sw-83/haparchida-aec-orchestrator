@@ -49,6 +49,7 @@ from .monitor.runs import install_stop_signals, load_runs, mark_aborted_runs, pl
 from .sync.registry import load_registry
 
 SERVER_NAME = "haparchida-inspector"
+MAIL_NOTE = " `mail_background` and `newer_mail` show what e-mails say: information for the user, not evidence that settles a question."
 READ_MAX_BYTES = 256 * 1024
 READ_DEFAULT_BYTES = 64 * 1024
 TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".csv", ".txt", ".log", ".ifc", ".yaml", ".yml", ".tsv"}
@@ -332,7 +333,7 @@ def build_server(project: Path | str) -> MCPServer:
         title="Open questions",
         description=(
             "The questions waiting for the user's decision, oldest and most severe first. Each has the "
-            "conflicting values with sources and the possible answers. Do not answer them yourself."
+            "conflicting values with sources and the possible answers. Do not answer them yourself." + MAIL_NOTE
         ),
         annotations=READ_ONLY,
     )
@@ -344,12 +345,12 @@ def build_server(project: Path | str) -> MCPServer:
         ]
         return QuestionsResult(count=len(qs), questions=qs)
 
-    @mcp.tool(title="One question", description="One question by its ID (Q-xxxxxxxx).", annotations=READ_ONLY)
+    @mcp.tool(title="One question", description="One question by its ID (Q-xxxxxxxx)." + MAIL_NOTE, annotations=READ_ONLY)
     def get_question(question_id: str) -> QuestionsResult:
         q = find_question(snapshot()["questions"], question_id)
         return QuestionsResult(count=1 if q else 0, questions=[q] if q else [])
 
-    @mcp.tool(title="Decision log", description="The user's decisions, newest first.", annotations=READ_ONLY)
+    @mcp.tool(title="Decision log", description="The user's decisions, newest first." + MAIL_NOTE, annotations=READ_ONLY)
     def list_decisions(limit: int = 50) -> DecisionsResult:
         ds = snapshot()["decisions"][: max(1, min(limit, 200))]
         return DecisionsResult(count=len(ds), decisions=ds)
@@ -569,13 +570,16 @@ def build_server(project: Path | str) -> MCPServer:
     # ------------------------------------------------------------------ confirmed actions
 
     def ask_decision(
-        ctx: Context, question_id: str, value: str | None = None, dismiss: bool = False, note: str = ""
+        ctx: Context, question_id: str, value: str | None = None, dismiss: bool = False, note: str = "",
+        actor_role: str | None = None, rationale_code: str | None = None,
     ) -> Any:
         q = find_question(snapshot()["questions"], question_id)
         if q is None or not _can_ask(ctx) or dismiss == (value is not None):
             return Confirm(confirm=False)
         what = "Dismiss" if dismiss else f"Record the answer “{value}” for"
-        return Elicit(f"{what} {question_id}: {q['title']}?", Confirm)
+        extra = [f"{label}: “{text.strip()}”" for label, text in
+                 (("Note", note), ("Decided by (role)", actor_role), ("Reason code", rationale_code)) if (text or "").strip()]
+        return Elicit("\n".join([f"{what} {question_id}: {q['title']}?", *extra]), Confirm)
 
     @mcp.tool(
         title="Record the user's decision",
@@ -632,7 +636,7 @@ def build_server(project: Path | str) -> MCPServer:
         description=(
             "Run one haparchida converter on inputs inside the project (paths relative to the project). "
             "The command comes from the project settings; the user confirms first. Returns a run handle "
-            "(R-…); poll get_run. outlook-markdown is never run (it is a macro the user runs in Outlook)."
+            "(R-…); poll get_run. outlook-markdown is never run (the user exports private mail with it)."
         ),
         annotations=RUNS_TOOL,
     )

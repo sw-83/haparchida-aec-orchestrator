@@ -53,6 +53,7 @@ class Workspace:
     root: Path
     settings: dict[str, Any] = field(default_factory=dict)
     settings_source: str = "defaults"
+    settings_error: str | None = None  # why the project's settings file could not be used
 
     @classmethod
     def open(cls, root: Path | str) -> "Workspace":
@@ -60,14 +61,16 @@ class Workspace:
         if not root_path.is_dir():
             raise ValueError(f"project folder not found: {root}")
         settings_file = root_path / "_orchestrator" / "agent_settings.json"
+        error = None
         if settings_file.is_file():
             try:
-                data = json.loads(settings_file.read_text(encoding="utf-8"))
+                data = json.loads(settings_file.read_text(encoding="utf-8-sig"))
                 if isinstance(data, dict) and isinstance(data.get("workspace_layout"), dict):
                     return cls(root_path, data, "_orchestrator/agent_settings.json")
-            except (OSError, json.JSONDecodeError):
-                pass
-        return cls(root_path, load_default_settings(), "defaults")
+                error = "agent_settings.json has no workspace_layout block"
+            except (OSError, ValueError) as exc:
+                error = f"agent_settings.json cannot be read: {type(exc).__name__}: {exc}".replace(str(root_path), ".")
+        return cls(root_path, load_default_settings(), "defaults", error)
 
     @property
     def name(self) -> str:
@@ -85,8 +88,8 @@ class Workspace:
             ) from exc
 
     def output_rel(self, key: str, default: str) -> str:
-        outputs = self.settings.get("workspace_layout", {}).get("outputs", {})
-        value = outputs.get(key, default)
+        outputs = self.settings.get("workspace_layout", {}).get("outputs")
+        value = outputs.get(key, default) if isinstance(outputs, dict) else default
         return str(value) if isinstance(value, str) and value else default
 
     def path(self, rel: str) -> Path:
@@ -98,6 +101,22 @@ class Workspace:
             return path.resolve().relative_to(self.root).as_posix()
         except ValueError:
             return path.name
+
+
+def append_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    """Append rows to a JSONL log. A last line without a line break (an editor, a crash) is ended first,
+    so the new row never joins it."""
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torn = False
+    if path.is_file() and path.stat().st_size:
+        with path.open("rb") as fh:
+            fh.seek(-1, 2)
+            torn = fh.read(1) != b"\n"
+    text = "".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n" for row in rows)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(("\n" if torn else "") + text)
 
 
 def resolve_inside(root: Path, rel: str) -> Path:
@@ -140,6 +159,26 @@ def read_json(path: Path, markers: tuple[str, ...] = ()) -> Any:
         return None
 
 
+def has_shape(data: Any, shape: Any) -> bool:
+    """Are the parts the hub reads of the expected type? A file edited by hand can be valid JSON and still be unusable.
+
+    `shape`: a dict names the keys to look at, `[shape]` is a list of such values, a type is that type. Missing and null are fine."""
+    if data is None:
+        return True
+    if isinstance(shape, dict):
+        return isinstance(data, dict) and all(has_shape(data.get(key), part) for key, part in shape.items())
+    if isinstance(shape, list):
+        return isinstance(data, list) and all(has_shape(item, shape[0]) for item in data)
+    return isinstance(data, shape)
+
+
+CDE_SHAPE = {"containers": [{"revisions": list}], "semantic_links": list, "events": list, "discrepancies": list}
+IFC_SHAPE = {"source": {}, "audit": {"duplicate_property_sets": {}}}
+DRAWING_SHAPE = {"quality_audit": {"confidence_scores": {}}, "pages": [{"plankopf": {"fields": {}}}],
+                 "observed_metadata": {"filename_candidates": {"revision_candidates": list}}}
+RECORD_SHAPE = {"document": {}, "pages": list}
+
+
 def read_jsonl(path: Path, limit: int = JSONL_MAX_LINES) -> Iterator[dict[str, Any]]:
     try:
         with path.open("r", encoding="utf-8", errors="replace") as fh:
@@ -160,7 +199,7 @@ def read_jsonl(path: Path, limit: int = JSONL_MAX_LINES) -> Iterator[dict[str, A
 
 
 def read_frontmatter(path: Path) -> dict[str, Any]:
-    """Read the simple YAML front matter the Outlook macro writes (flat keys, JSON-style values)."""
+    """Read the simple YAML front matter outlook-markdown writes (flat keys, JSON-style values)."""
     try:
         with path.open("rb") as fh:
             raw = fh.read(MAIL_FRONTMATTER_MAX_BYTES)
@@ -310,7 +349,7 @@ def collect_cde(ws: Workspace) -> dict[str, Any]:
 
     for path in projects:
         data = read_json(path, markers=('"cde.project',))
-        if not isinstance(data, dict):
+        if not isinstance(data, dict) or not has_shape(data, CDE_SHAPE):
             tile["warnings"].append(f"{ws.rel(path)} could not be read")
             continue
         tile["present"] = True
@@ -321,9 +360,9 @@ def collect_cde(ws: Workspace) -> dict[str, Any]:
                 continue
             containers += 1
             container_ids.append(str(c.get("container_id", "")))
-            status[c.get("current_status") or "unknown"] += 1
-            suitability[c.get("current_suitability") or "-"] += 1
-            phases[c.get("current_phase") or "-"] += 1
+            status[str(c.get("current_status") or "unknown")] += 1
+            suitability[str(c.get("current_suitability") or "-")] += 1
+            phases[str(c.get("current_phase") or "-")] += 1
             revisions += len(c.get("revisions") or [])
         for link in data.get("semantic_links") or []:
             if not isinstance(link, dict):
@@ -335,7 +374,7 @@ def collect_cde(ws: Workspace) -> dict[str, Any]:
         for ev in data.get("events") or []:
             if isinstance(ev, dict):
                 event_ids.add(str(ev.get("event_id")))
-                event_types[ev.get("event_type") or "unknown"] += 1
+                event_types[str(ev.get("event_type") or "unknown")] += 1
                 wk = iso_week(ev.get("timestamp", ""))
                 if wk:
                     weeks[wk] += 1
@@ -347,6 +386,7 @@ def collect_cde(ws: Workspace) -> dict[str, Any]:
             tile["flags"].append(
                 {
                     "kind": "cde_discrepancy",
+                    "discrepancy_type": str(disc.get("type") or ""),
                     "tool": "cde-json",
                     "source": ws.rel(path),
                     "key": str(disc.get("discrepancy_id") or f"{cid}:{field_name}"),
@@ -374,7 +414,7 @@ def collect_cde(ws: Workspace) -> dict[str, Any]:
             if str(ev.get("event_id")) in event_ids:
                 continue
             event_ids.add(str(ev.get("event_id")))
-            event_types[ev.get("event_type") or "unknown"] += 1
+            event_types[str(ev.get("event_type") or "unknown")] += 1
             wk = iso_week(ev.get("timestamp", ""))
             if wk:
                 weeks[wk] += 1
@@ -432,7 +472,8 @@ def collect_ifc(ws: Workspace) -> dict[str, Any]:
 
     for manifest in manifests:
         m = read_json(manifest, markers=('"haparchida-ifc-manifest"',))
-        if not isinstance(m, dict):
+        if not isinstance(m, dict) or not has_shape(m, IFC_SHAPE):
+            tile["warnings"].append(f"{ws.rel(manifest)} could not be read")
             continue
         read_manifests += 1
         tile["files"].append(ws.rel(manifest))
@@ -616,6 +657,10 @@ def collect_vectorpdf(ws: Workspace) -> dict[str, Any]:
         d = read_json(path, markers=('"vectorpdf.drawing',))
         if not isinstance(d, dict) or not str(d.get("schema", "")).startswith("vectorpdf.drawing"):
             continue
+        if not has_shape(d, DRAWING_SHAPE):
+            tile["present"] = True
+            tile["warnings"].append(f"{ws.rel(path)} could not be read")
+            continue
         count += 1
         tile["present"] = True
         tile["files"].append(ws.rel(path))
@@ -745,7 +790,8 @@ def collect_pdf_markdown(ws: Workspace) -> dict[str, Any]:
         except ValueError:
             continue
         rec = read_json(rec_path, markers=('"pdf_markdown.document',))
-        if not isinstance(rec, dict):
+        if not isinstance(rec, dict) or not has_shape(rec, RECORD_SHAPE):
+            tile["warnings"].append(f"{ws.rel(rec_path)} could not be read")
             continue
         tile["files"].append(ws.rel(rec_path))
         stamps.append(iso_mtime(rec_path))
@@ -814,7 +860,7 @@ def collect_pdf_markdown(ws: Workspace) -> dict[str, Any]:
 
 def collect_outlook(ws: Workspace, cde_tile: dict[str, Any] | None = None) -> dict[str, Any]:
     out_rel = ws.output_rel("outlook_markdown", "raw/mail")
-    tile = _tile("outlook-markdown", ws, out_rel, role="E-mail notes (run by you in Outlook)")
+    tile = _tile("outlook-markdown", ws, out_rel, role="E-mail notes (exported by you)")
     tile["manual"] = True
     out_dir = ws.path(out_rel)
     notes = sorted(out_dir.glob("*.md")) if out_dir.is_dir() else []

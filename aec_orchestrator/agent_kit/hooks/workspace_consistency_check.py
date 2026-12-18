@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -13,8 +12,7 @@ from typing import Any
 
 from ...contract import card_check
 from ._common import cli_context_given, emit_hook_result, read_stdin_payload
-
-_QUESTION_RE = re.compile(r"\bQ-[0-9a-fA-F]{8}\b")
+from .session_briefing import open_question_ids
 
 
 def evaluate_session_stop(project_dir: Path | None = None) -> dict[str, Any]:
@@ -39,33 +37,27 @@ def evaluate_session_stop(project_dir: Path | None = None) -> dict[str, Any]:
                 cards_checked += 1
                 try:
                     data = json.loads(card_path.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError) as exc:
+                except (OSError, ValueError) as exc:
                     problems.append(f"{card_path.name}: {exc}")
                     continue
                 for issue in card_check.validate_card(data):
                     problems.append(f"{card_path.name}: {issue}")
 
-            status_md = proj / "_orchestrator" / "_status.md"
-            if status_md.is_file():
-                text = status_md.read_text(encoding="utf-8", errors="replace")
-                open_questions = sorted(set(_QUESTION_RE.findall(text)))
-                if open_questions:
-                    warnings.append(
-                        f"{len(open_questions)} open conflict question(s) in _status.md await human decision"
-                    )
+            open_questions = open_question_ids(proj)
+            if open_questions:
+                warnings.append(f"{len(open_questions)} open question(s) await human decision")
 
             reg_path = proj / "_orchestrator" / "registry.json"
             if reg_path.is_file():
                 try:
                     reg = json.loads(reg_path.read_text(encoding="utf-8"))
-                    stale = [
-                        c.get("card_id", "unknown")
-                        for c in reg.get("cards", [])
-                        if isinstance(c, dict) and c.get("state") == "stale"
-                    ]
+                    cards = reg.get("cards", []) if isinstance(reg, dict) else None
+                    if not isinstance(cards, list):
+                        raise ValueError("no list of cards; run sync again")
+                    stale = [c.get("card_id", "unknown") for c in cards if isinstance(c, dict) and c.get("state") == "stale"]
                     if stale:
                         warnings.append(f"{len(stale)} stale card(s) in registry.json need re-conversion or sync")
-                except (OSError, json.JSONDecodeError) as exc:
+                except (OSError, ValueError) as exc:
                     problems.append(f"registry.json: {exc}")
 
     if problems:
@@ -96,10 +88,15 @@ def _self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         proj = Path(tmp)
         (proj / "_orchestrator").mkdir()
-        (proj / "_orchestrator" / "_status.md").write_text("Open conflict Q-1234abcd needs review.\n", encoding="utf-8")
+        (proj / "raw" / "mail").mkdir(parents=True)
+        (proj / "raw" / "mail" / "note.md").write_text('---\nsubject: "Plan C"\n---\n\nbody\n', encoding="utf-8")
+        cde = {"schema": "cde.project/1", "project_id": "PRJ01", "containers": [], "discrepancies": [
+            {"discrepancy_id": "d1", "container_id": "PRJ01-X", "field_name": "sha256", "cde_value": "a", "other_value": "b"}]}
+        (proj / "cde_out").mkdir()
+        (proj / "cde_out" / "prj01.cde.json").write_text(json.dumps(cde), encoding="utf-8")
         r1 = evaluate_session_stop(proj)
         assert r1["decision"] == "allow", r1
-        assert r1["open_questions"] == ["Q-1234abcd"], r1
+        assert r1["open_questions"] and all(q.startswith("Q-") for q in r1["open_questions"]), r1
         assert len(r1["warnings"]) == 1, r1
 
         (proj / "bad.card.json").write_text('{"schema": "bad"}', encoding="utf-8")

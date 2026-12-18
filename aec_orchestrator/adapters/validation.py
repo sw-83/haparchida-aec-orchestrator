@@ -37,8 +37,8 @@ _STATUS_MAP = {
     "na": "not_applicable",
 }
 _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9._:/-]+")
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_ABS_PATH_RE = re.compile(r"^(?:/(?:Users|home|root|var|tmp|private|Volumes|mnt|opt|etc)/|[A-Za-z]:[\\/]|\\\\)")
+_EMAIL_RE = card_check.EMAIL_RE
+_ABS_PATH_RE = re.compile(r"^(?:/(?:Users|home|root|var|tmp|private|Volumes|mnt|media|run/media|opt|etc)/|[A-Za-z]:[\\/]|\\\\)")
 
 
 def _text(value: Any) -> str:

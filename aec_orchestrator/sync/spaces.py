@@ -74,6 +74,15 @@ def spaces(
                 ifc_numbers[str(number)].append(key)
             add(key, recs, f"ifc:{gid}", how, conf)
 
+    def on_level(level: str, number: str) -> str:
+        """The space key for a room on a level. A drawing often names no building; when exactly one building of the
+        models has this room on this level, the room belongs there."""
+        key = f"space:{level}/{number}"
+        if key in ifc_numbers.get(number, []):
+            return key
+        hits = {k for k in ifc_numbers.get(number, []) if k.startswith("space:") and k.endswith(f"/{level}/{number}")}
+        return next(iter(hits)) if len(hits) == 1 else key
+
     for entry in entries:
         if entry["converter"] != VECTORPDF_CONVERTER:
             continue
@@ -88,9 +97,9 @@ def spaces(
                 continue
             level = best_value(recs, "level_code")
             if level:
-                add(f"space:{level}/{number}", recs, member, "number on drawing level", "high")
+                add(on_level(str(level), str(number)), recs, member, "number on drawing level", "high")
             elif card_level.get(entry["card_id"]):
-                add(f"space:{card_level[entry['card_id']]}/{number}", recs, member, "number on the container's level", "medium")
+                add(on_level(card_level[entry["card_id"]], str(number)), recs, member, "number on the container's level", "medium")
             elif len(set(ifc_numbers.get(str(number), []))) == 1:
                 add(ifc_numbers[str(number)][0], recs, member, "number unique in the models", "medium")
             else:

@@ -10,6 +10,7 @@ so a second `sync` on unchanged inputs leaves it byte-identical.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from typing import Any
 
@@ -17,6 +18,7 @@ from .. import __version__
 from ..adapters import HUB_TOOL
 from ..contract import card_check
 from ..kit_tools import CANONICAL_KIT
+from ..monitor.collect import has_shape
 from ..monitor.questions import answer_options, decide_command, latest_decisions, question_id
 from ..project_profile import load_project_profile
 from . import levels, match, spaces
@@ -32,6 +34,24 @@ def registry_path(ws: Any):
     return ws.orchestrator_dir / REGISTRY_FILE
 
 
+# what the hub and its MCP tools read from the file; a file edited by hand that differs counts as unreadable
+_OPTION = {"value": object, "label": object}
+_SHAPE = {
+    "cards": [{}],
+    "entities": [{"key": str, "type": str, "resolved": {}, "claims": [{}]}],
+    "open_questions": [{"kind": str, "severity": str, "seen_at": str, "values": [_OPTION], "flag_options": [_OPTION]}],
+}
+
+
+def _has_registry_shape(data: Any) -> bool:
+    if not isinstance(data, dict) or data.get("schema") != card_check.REGISTRY_SCHEMA_ID or not has_shape(data, _SHAPE):
+        return False
+    return all(
+        isinstance(e, dict) and isinstance(e.get("key"), str) and all(isinstance(v, dict) for v in (e.get("resolved") or {}).values())
+        for e in data.get("entities") or []
+    )
+
+
 def load_registry(ws: Any) -> dict[str, Any] | None:
     path = registry_path(ws)
     if not path.is_file():
@@ -40,11 +60,25 @@ def load_registry(ws: Any) -> dict[str, Any] | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) and data.get("schema") == card_check.REGISTRY_SCHEMA_ID else None
+    if not _has_registry_shape(data):
+        return None
+    for entity in data.get("entities") or []:
+        if "key_raw" in entity:
+            entity["key"] = entity.pop("key_raw")
+    return data
+
+
+def _file_entity(entity: dict[str, Any]) -> dict[str, Any]:
+    """The contract's context schema allows no white space in an entity key (the converters refuse the whole file),
+    so the file writes it as `%20` and so on, next to the exact key in `key_raw`."""
+    key = entity["key"]
+    file_key = re.sub(r"\s", lambda m: "".join(f"%{b:02X}" for b in m.group().encode("utf-8")), key)
+    return entity if file_key == key else {**entity, "key": file_key, "key_raw": key}
 
 
 def registry_text(registry: dict[str, Any]) -> str:
-    return json.dumps(registry, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    on_disk = {**registry, "entities": [_file_entity(e) for e in registry.get("entities") or []]}
+    return json.dumps(on_disk, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
 # --------------------------------------------------------------------------- questions from link and storey issues
@@ -246,6 +280,8 @@ def build_registry(ws: Any, entries: list[dict[str, Any]], decisions: list[dict[
                           "tier": "decided", "confidence": "exact", "question_id": flag["id"]})
         if issue["kind"] == "changed_content" and chosen == "different_document":
             links = [lk for lk in links if not (lk["card_id"] == issue["card_id"] and lk["subject_ref"] == issue["subject_ref"])]
+            linking["unmatched_artifacts"].append({"card_id": issue["card_id"], "tool": issue["tool"], "filename": issue["filename"],
+                                                   "reason": "your decision: a different document"})
     # twin files: the same content under other names, registered in other containers
     twins = match.twin_links(entries, containers, links)
     links.extend(twins["links"])
@@ -299,6 +335,8 @@ def build_registry(ws: Any, entries: list[dict[str, Any]], decisions: list[dict[
         if current and rev and rev != str(current).upper():
             not_current.add(lk["card_id"])
             rkey = f"revision:{cid}/{rev}"
+            # the register may write the same revision in lower case: one revision, one entity
+            rkey = next((k for k in sorted(entity_revisions.get(lk["container"], set())) if k.upper() == rkey.upper()), rkey)
             put(rkey, "revision", [r for r in recs if r["key"] in REVISION_KEYS])
             entity_revisions.setdefault(lk["container"], set()).add(rkey)
         else:

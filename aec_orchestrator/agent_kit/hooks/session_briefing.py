@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -12,8 +11,6 @@ from typing import Any
 from ...contract import card_check
 from ...kit_tools import CANONICAL_KIT
 from ._common import cli_context_given, emit_hook_result, read_stdin_payload
-
-_QUESTION_RE = re.compile(r"\bQ-[0-9a-fA-F]{8}\b")
 
 BINDING_BRIEFING = [
     "Default language is English; keep original source text verbatim in raw.",
@@ -25,18 +22,16 @@ BINDING_BRIEFING = [
 ]
 
 
-def _monitor_open_questions(project_dir: Path) -> list[str]:
-    """Open question IDs from the read-only monitor (converter outputs plus the decision log)."""
-    from ...monitor.collect import Workspace, collect_series
-    from ...monitor.decisions import load_decisions
-    from ...monitor.questions import build_questions
+def open_question_ids(project_dir: Path) -> list[str]:
+    """Open question IDs, the same list as the dashboard shows (converter outputs, registry and decision log)."""
+    from ...monitor.collect import Workspace
+    from ...monitor.snapshot import build_snapshot
 
     try:
-        ws = Workspace.open(project_dir)
-        questions = build_questions(collect_series(ws), load_decisions(ws))
+        questions = build_snapshot(Workspace.open(project_dir))["questions"]
     except (OSError, ValueError):
         return []
-    return [q["id"] for q in questions if q["state"] == "open"]
+    return sorted(q["id"] for q in questions if q["state"] == "open")
 
 
 def _aborted_runs(project_dir: Path) -> list[str]:
@@ -73,14 +68,8 @@ def evaluate_session_start(project_dir: Path | None = None) -> dict[str, Any]:
         workspace_info["initialized"] = (orch / "agent_settings.json").is_file()
         if proj.is_dir():
             workspace_info["card_count"] = sum(1 for _ in proj.rglob("*.card.json"))
-        open_ids: set[str] = set()
-        status_md = orch / "_status.md"
-        if status_md.is_file():
-            text = status_md.read_text(encoding="utf-8", errors="replace")
-            open_ids.update(_QUESTION_RE.findall(text))
-        if proj.is_dir():
-            open_ids.update(_monitor_open_questions(proj))
-        workspace_info["open_questions"] = sorted(open_ids)
+        open_ids = open_question_ids(proj) if proj.is_dir() else []
+        workspace_info["open_questions"] = open_ids
         workspace_info["open_question_count"] = len(open_ids)
         workspace_info["runs_aborted"] = _aborted_runs(proj) if proj.is_dir() else []
 

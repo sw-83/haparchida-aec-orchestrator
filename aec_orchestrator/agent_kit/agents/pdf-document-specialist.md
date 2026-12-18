@@ -1,7 +1,7 @@
 ---
 name: pdf-document-specialist
 role: Broad-Context PDF Document Specialist
-version: "0.1.0"
+version: "0.2.0"
 scope: haparchida-pdf-markdown
 tools_controlled:
   - pdf_markdown

@@ -35,16 +35,22 @@ def iso_level(container_id: str) -> str | None:
     return level if level and _LEVEL_RE.fullmatch(level) and level not in {"XX", "ZZ"} else None
 
 
+def _raw_lines(page: dict[str, Any]) -> list[tuple[str, int, Any]]:
+    """(block name, index, text) of the title block's lines."""
+    block = "title_block" if page.get("title_block") else "plankopf"
+    return [(block, i, line) for i, line in enumerate((page.get(block) or {}).get("raw_lines") or [])]
+
+
 def _elevation_ffl(page: dict[str, Any], fields: dict[str, Any]) -> tuple[float, str, tuple] | None:
     for i, ev in enumerate(((page.get("entities") or {}).get("elevations")) or []):
         raw = ev.get("raw") or ev.get("text") if isinstance(ev, dict) else str(ev)
         parsed = card_check.parse_elevation(raw)
         if parsed and parsed.get("kind") == "ffl":
-            return parsed["value_m"], parsed["raw"], ("pages", "entities", "elevations", i)
-    for line in (page.get("title_block") or page.get("plankopf") or {}).get("raw_lines") or []:
+            return parsed["value_m"], parsed["raw"], ("entities", "elevations", i)
+    for block, i, line in _raw_lines(page):
         parsed = card_check.parse_elevation(line)
         if parsed and parsed.get("kind") == "ffl":
-            return parsed["value_m"], parsed["raw"], ("title_block", "raw_lines")
+            return parsed["value_m"], parsed["raw"], (block, "raw_lines", i)
     return None
 
 
@@ -69,15 +75,16 @@ def _doc_claims(d: dict[str, Any], page_index: int, block_key: str, fields: dict
         )
 
     plan = _text(fields.get("plan_id"))
+    id_at = (*tb, "plan_id") if plan else ("logical_plan_candidate",)
     if plan:
         cid = card_check.container_key(plan)
-        add("container_id", cid, fields.get("plan_id"), (*tb, "plan_id"))
+        add("container_id", cid, fields.get("plan_id"), id_at)
     else:
         cid = card_check.container_key(d.get("logical_plan_candidate"))
         add("container_id", cid, d.get("logical_plan_candidate"), ("logical_plan_candidate",), "medium", "derived",
             method="adapter.vectorpdf:logical_plan_candidate")
     for field, value in (card_check.parse_iso19650(cid) or {}).items():
-        add(f"iso19650.{field}", value, cid, (*tb, "plan_id"), "exact", "derived", method="adapter.vectorpdf:iso19650")
+        add(f"iso19650.{field}", value, cid, id_at, "exact", "derived", method="adapter.vectorpdf:iso19650")
     add("revision", _text(fields.get("revision")).upper(), fields.get("revision"), (*tb, "revision"))
     file_revs = ((d.get("observed_metadata") or {}).get("filename_candidates") or {}).get("revision_candidates") or []
     if len(file_revs) == 1 and _text(file_revs[0]) and not _text(fields.get("revision")):
@@ -95,35 +102,36 @@ def _doc_claims(d: dict[str, Any], page_index: int, block_key: str, fields: dict
     add("scale_denominators", scales, fields.get("scales"), (*tb, "scales"), unit="ratio")
     level = iso_level(cid)
     if level:
-        add("level_code", level, cid, (*tb, "plan_id"), "medium", "derived", method="adapter.vectorpdf:iso19650.level")
+        add("level_code", level, cid, id_at, "medium", "derived", method="adapter.vectorpdf:iso19650.level")
     if page is not None:
         ffl = _elevation_ffl(page, fields)
         if ffl is not None:
-            add("finished_floor_elevation_m", ffl[0], ffl[1], ("pages", page_index, *ffl[2][1:]), "medium", "observed", unit="m",
+            add("finished_floor_elevation_m", ffl[0], ffl[1], ("pages", page_index, *ffl[2]), "medium", "observed", unit="m",
                 method="adapter.vectorpdf:elevation_ffl")
     return out
 
 
-def _page_level(page: dict[str, Any], doc_level: str | None) -> str | None:
-    _bkey, fields = _title_block(page)
+def _page_level(p: int, page: dict[str, Any], doc_level: str | None, doc_evidence: str) -> tuple[str | None, str]:
+    """(level code, evidence) of one page."""
+    bkey, fields = _title_block(page)
     plan = _text(fields.get("plan_id"))
     if plan:
         lvl = iso_level(card_check.container_key(plan))
         if lvl:
-            return lvl
-    for line in (page.get("title_block") or page.get("plankopf") or {}).get("raw_lines") or []:
+            return lvl, pointer("pages", p, bkey, "fields", "plan_id")
+    for block, i, line in _raw_lines(page):
         parsed = card_check.parse_level_label(line)
         if parsed.get("code") and not parsed.get("ambiguous") and parsed.get("confidence") == "high":
-            return parsed["code"]
-    return doc_level
+            return parsed["code"], pointer("pages", p, block, "raw_lines", i)
+    return doc_level, doc_evidence
 
 
-def _rooms(d: dict[str, Any], doc_level: str | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _rooms(d: dict[str, Any], doc_level: str | None, doc_evidence: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     subjects, relations = [], []
     pages = [p for p in d.get("pages") or [] if isinstance(p, dict)]
     used_refs: set[str] = set()
     for p, page in enumerate(pages):
-        page_level = _page_level(page, doc_level)
+        page_level, level_evidence = _page_level(p, page, doc_level, doc_evidence)
         seen_on_page: set[str] = set()
         for r, room in enumerate(((page.get("entities") or {}).get("rooms")) or []):
             number = _text((room or {}).get("room_id"))
@@ -146,7 +154,7 @@ def _rooms(d: dict[str, Any], doc_level: str | None) -> tuple[list[dict[str, Any
                                     confidence="high", qualifiers={"area_basis": basis} if basis else None))
             if page_level:
                 claims.append(claim("level_code", page_level, None, method="adapter.vectorpdf:iso19650.level",
-                                    evidence=pointer("pages", p, "logical_plan_candidate"), confidence="medium", origin="derived"))
+                                    evidence=level_evidence, confidence="medium", origin="derived"))
             subjects.append({"ref": ref, "type": "space", "claims": claims})
             relations.append({"from": ref, "rel": "shown_on", "to": "doc"})
     return subjects, relations
@@ -170,8 +178,9 @@ def build(ws: Any) -> list[tuple[dict[str, Any], str]]:
                 break
         first_page = pages[page_index] if pages else None
         doc = {"ref": "doc", "type": "container", "claims": _doc_claims(d, page_index, block_key, fields, first_page)}
-        cid = next((c["value"] for c in doc["claims"] if c["key"] == "container_id"), "")
-        room_subjects, relations = _rooms(d, iso_level(cid))
+        cid_claim = next((c for c in doc["claims"] if c["key"] == "container_id"), {"value": "", "evidence": ""})
+        cid = cid_claim["value"]
+        room_subjects, relations = _rooms(d, iso_level(cid), cid_claim["evidence"])
         sha = _text(d.get("sha256")).lower()
         own_sha = card_check.sha256_file(path)
         filename = Path(_text(d.get("source_filename")).replace("\\", "/")).name or path.with_suffix(".pdf").name
