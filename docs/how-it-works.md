@@ -6,7 +6,7 @@ This page explains, step by step, how the orchestrator works with the other `hap
 
 Vector version: [overview.svg](overview.svg). Raster version: [overview.png](overview.png) (2430 × 1590 pixels).
 
-> Everything on this page is part of 0.1.0, except `haparchida-dms_ecm-json`, an optional future converter. The binding rules are in [`CARD_SPEC.md`](../aec_orchestrator/contract/CARD_SPEC.md#rules-binding).
+> Everything on this page is part of 0.2.0, except `haparchida-dms_ecm-json`, an optional future converter. The binding rules are in [`CARD_SPEC.md`](../aec_orchestrator/contract/CARD_SPEC.md#rules-binding).
 
 ---
 
@@ -130,7 +130,7 @@ flowchart LR
     AI -. "query outputs" .-> MCP
 ```
 
-- **Routing:** the coordinator sends each kind of file to its specialist, and each specialist runs one converter's command line. CDE exports go to `cde-json`, IFC models to `ifc-json`, vector drawings to `vectorpdf-json`, and reports and specifications to the optional `pdf-markdown`. E-mail notes that the user exports with the Outlook macro of `haparchida-outlook-markdown` are only read, never converted by an agent.
+- **Routing:** the coordinator sends each kind of file to its specialist, and each specialist runs one converter's command line. CDE exports go to `cde-json`, IFC models to `ifc-json`, vector drawings to `vectorpdf-json`, and reports and specifications to the optional `pdf-markdown`. E-mail notes that the user exports with `haparchida-outlook-markdown` are only read, never converted by an agent.
 - **Hooks:** the four hooks answer allow, deny or ask. Before an action, the guard blocks non-loopback AI servers, personal paths or e-mail addresses in cards, and hand-edits to generated files or kit copies.
 - **MCP:** the bundle lists read-only MCP servers for the converter outputs and the hub's inspector (section 4). `ifc-json` has no MCP server; assistants read its JSON and Markdown files directly. `haparchida-pdf-markdown` (AGPL-3.0-only) is used only as a separate program and is off by default.
 
@@ -180,7 +180,7 @@ flowchart LR
     PDFMD["haparchida-pdf-markdown<br/>reports and standards"]
     VPDF["haparchida-vectorpdf-json<br/>vector drawings"]
     IFC["haparchida-ifc-json<br/>IFC models"]
-    OUTLOOK["haparchida-outlook-markdown<br/>e-mails (Outlook macro)"]
+    OUTLOOK["haparchida-outlook-markdown<br/>e-mails (Outlook archives)"]
     CDE["haparchida-cde-json<br/>CDE registers"]
     DMS["haparchida-dms_ecm-json<br/>optional future external repo"]
     CARDS["native cards<br/>haparchida.card/1"]
@@ -210,6 +210,6 @@ How `haparchida-aec-orchestrator` relates to the others:
 | [`haparchida-ifc-json`](https://github.com/sw-83/haparchida-ifc-json) | ifc-json writes its own `haparchida.card/1` file card (model, georef, facilities, storeys, spaces, bSDD URIs) and reads `_orchestrator/registry.json` back with `--context` | implemented |
 | [`haparchida-vectorpdf-json`](https://github.com/sw-83/haparchida-vectorpdf-json) | vectorpdf-json writes its own `haparchida.card/1` file card (title block, rooms, elevations, area basis) and reads `_orchestrator/registry.json` back with `--context` | implemented |
 | [`haparchida-pdf-markdown`](https://github.com/sw-83/haparchida-pdf-markdown) | the orchestrator's adapter reads the document records; its agent kit can call pdf-markdown as a separate program (no code copied) | implemented |
-| [`haparchida-outlook-markdown`](https://github.com/sw-83/haparchida-outlook-markdown) | the orchestrator's adapter reads the container IDs named in the exported e-mail notes | implemented |
+| [`haparchida-outlook-markdown`](https://github.com/sw-83/haparchida-outlook-markdown) | the orchestrator's adapter reads the container IDs named in the exported e-mail notes; `questions` and `monitor` show its mail background beside a question or decision | implemented |
 | `haparchida-dms_ecm-json` | optional future external repository for DMS/ECM exports (excluded from this series release) | optional future external |
 <!-- series-map:end -->

@@ -1,5 +1,5 @@
 {
-  "_about": "Subcommands and flags of the published converters, from their --help (cde-json 0.1.0, ifc-json 0.2.0, vectorpdf-json 0.1.0, pdf-markdown 0.9.0). Regenerate with the series simulation when a converter changes its CLI.",
+  "_about": "Subcommands and flags of the published converters, from their --help (cde-json 0.1.0, ifc-json 0.2.0, vectorpdf-json 0.1.0, pdf-markdown 0.9.0, outlook-markdown 0.11.0). Regenerate with the series simulation when a converter changes its CLI.",
   "cde-json": {
     "command": "cde-json",
     "subcommands": {
@@ -175,6 +175,54 @@
       "mcp": [
         "--help",
         "--root",
+        "-h"
+      ]
+    },
+    "flags": [
+      "--help",
+      "--version",
+      "-h"
+    ]
+  },
+  "outlook-markdown": {
+    "command": "python3 -m outlook_markdown",
+    "subcommands": {
+      "inspect": [
+        "--help",
+        "--show-folders",
+        "-h"
+      ],
+      "convert": [
+        "--attachments",
+        "--category",
+        "--dry-run",
+        "--folder",
+        "--full-body",
+        "--help",
+        "--hub-dir",
+        "--include-discarded",
+        "--output",
+        "--overwrite",
+        "--since",
+        "--timezone",
+        "--until",
+        "-h",
+        "-o"
+      ],
+      "brief": [
+        "--all",
+        "--context",
+        "--help",
+        "--hub-dir",
+        "--init",
+        "--llm",
+        "--llm-url",
+        "--model",
+        "--since",
+        "-h"
+      ],
+      "audit": [
+        "--help",
         "-h"
       ]
     },

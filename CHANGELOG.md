@@ -4,11 +4,35 @@ All notable changes to `haparchida-aec-orchestrator` are listed here. Versions f
 
 ## Unreleased
 
+## 0.2.0 (2026-12-18)
+
+E-mails as background for your decisions, and fixes from a full review. The card format is unchanged.
+
+### Changes that can affect you
+- `registry.json`: a space in an entity key (a room called "Meeting room") is written as `%20`, and `key_raw` holds the exact key. Before, the converters refused the whole file with `--context`. Question IDs and recorded answers stay valid.
+- A `project_profile.json` with errors stops `sync` with a message. Before, the defaults were used without a word.
+- Converter runs are off while `agent_settings.json` cannot be read, because the file may forbid them. The dashboard shows the reason.
+
 ### Added
+- **Mail background** (`aec_orchestrator/monitor/mail_context.py`): `questions`, `monitor`, the dashboard and the MCP tools `get_question`, `list_open_questions` and `list_decisions` show dated statements from e-mails beside a question, and mark a decision when a newer mail says something else. The data comes from haparchida-outlook-markdown 0.11.0 (`raw/mail/mail_context.jsonl`). It is shown only: `sync` never reads it, and it never opens, answers or counts a question.
 - Zenodo DOI `10.5281/zenodo.25223991` (all versions) in `CITATION.cff` and as a badge in the README. Version 0.1.0 has the DOI `10.5281/zenodo.25223992`.
 
 ### Changed
+- haparchida-outlook-markdown is described as what it is since 0.10.0: a converter for exported Outlook archives that you run yourself. The hub still never starts it, because it reads private mail.
 - README: the picture of the series analysis page links to its folder.
+- The run log keeps a short hash instead of the computer's name, and the command without your home folder.
+
+### Fixed
+- **Shared contract kit** (new hash `c78d70ba213d`; the card format `haparchida.card/1` is the same). "Haus 2 OG 3" is storey 3, not 2. Numbers such as `1'234.50`, "+1.234,50 m" and "+3 200 mm" are read, and two numbers next to each other are no longer joined into one. A date may have a time and a time zone. "Nicht freigegeben" and "not issued for construction" are no approval. The privacy check also finds `/media/` paths and e-mail addresses with umlauts. cde-json 0.3.0, ifc-json 0.4.0 and vectorpdf-json 0.3.0 carry the same kit; cards of earlier versions are still read, and a single value that the stricter check refuses no longer costs the whole card.
+- Questions: "one revision, two different files" from cde-json no longer disappears after `sync`. The session hooks list the same open questions as the dashboard, not answered ones. A question you answered with "a different document" puts the file on the unmatched list.
+- A source that says "unknown" no longer contradicts one that states a value, so it opens no question.
+- Decisions: an answer is kept when the last line of the log has no line break; new evidence on the same answer is recorded; an e-mail address in a question's title is no longer written to the log; the MCP confirmation shows the note, the role and the reason code too; the dashboard says "not saved" when an answer is refused.
+- Adapters: one e-mail address or local path in a text no longer drops the whole CDE register, only that value. Map coordinates in millimetres or feet are converted to metres. Evidence of levels and elevations points to the right place in the drawing's file.
+- Rooms: the object type of an IFC room counts for its role, property sets of the IFC standard no longer turn a room into an MEP space, and an area with a unit that cannot be converted is left out. A drawing that names no building finds the model room when only one building has it. Upper and lower case revisions are one revision.
+- Converter runs: output in another encoding no longer leaves a run on "running", and a converter can no longer read the server's own input.
+- Privacy check of the hooks: finds Windows paths, folder names with spaces and e-mail domains with umlauts. The command guard also asks before `git push origin main --force` and `rm -r -f`.
+- Converter outputs and a `registry.json` with values of the wrong type, for example after an edit by hand, no longer stop the dashboard and the session hooks with a Python error. The dashboard names a converter file that could not be read.
+- Settings saved with a byte order mark (Windows editors) are read. An empty `outputs` block, a list as a status and an unwritable `--html` path no longer end in a Python error. The history counts more than 200 answers.
 
 ## 0.1.0 (2026-12-15)
 

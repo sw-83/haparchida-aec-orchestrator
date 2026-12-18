@@ -40,7 +40,7 @@ text{font-family:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;f
 <text x="40" y="46" class="title">haparchida-aec-orchestrator at a glance</text>
 <text x="40" y="74" class="sub">Converters write cards, the hub reconciles them into one registry, you decide conflicts, and converters can read the registry back.</text>
 <rect x="980" y="30" width="24" height="15" rx="3" class="avail"/>
-<text x="1012" y="43" class="x">part of 0.1.0</text>
+<text x="1012" y="43" class="x">part of 0.2.0</text>
 <rect x="1126" y="30" width="24" height="15" rx="3" class="ext"/>
 <text x="1158" y="43" class="x">optional, separate licence</text>
 <rect x="1352" y="30" width="24" height="15" rx="3" class="dev"/>
@@ -67,8 +67,8 @@ text{font-family:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;f
 <text x="54" y="439" class="s">PDFs without CAD drawings</text>
 <rect x="40" y="476" width="230" height="72" rx="10" class="file"/>
 <text x="54" y="500" class="t">Outlook e-mails</text>
-<text x="54" y="519" class="s">selected in classic Outlook</text>
-<text x="54" y="536" class="s">on Windows</text>
+<text x="54" y="519" class="s">exported archives: .pst, .ost,</text>
+<text x="54" y="536" class="s">.olm, .eml, .mbox</text>
 <rect x="40" y="556" width="230" height="72" rx="10" class="filedev"/>
 <text x="54" y="580" class="t">DMS/ECM exports</text>
 <text x="54" y="599" class="s">document management systems</text>
@@ -91,7 +91,7 @@ text{font-family:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;f
 <text x="359" y="457" class="x">records read by hub adapter</text>
 <rect x="345" y="476" width="240" height="72" rx="10" class="ext"/>
 <text x="359" y="500" class="t13">haparchida-outlook-markdown</text>
-<text x="359" y="519" class="s">optional, MIT, Outlook macro you run</text>
+<text x="359" y="519" class="s">optional, MIT, run by you</text>
 <text x="359" y="537" class="x">notes read by hub adapter</text>
 <rect x="345" y="556" width="240" height="72" rx="10" class="dev"/>
 <text x="359" y="580" class="t13">haparchida-dms_ecm-json</text>
@@ -156,10 +156,11 @@ text{font-family:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;f
 <rect x="1340" y="288" width="230" height="60" rx="10" class="res"/>
 <text x="1354" y="312" class="t">_status.md</text>
 <text x="1354" y="331" class="s">open questions, stale items</text>
-<rect x="1340" y="420" width="230" height="100" rx="14" class="you"/>
+<rect x="1340" y="420" width="230" height="122" rx="14" class="you"/>
 <text x="1455" y="453" class="tb" text-anchor="middle">You</text>
 <text x="1455" y="476" class="s" text-anchor="middle">see the open questions,</text>
 <text x="1455" y="495" class="s" text-anchor="middle">decide each one</text>
+<text x="1455" y="520" class="x" text-anchor="middle">mail statements: for information</text>
 <path d="M270,192 H343" class="ar" marker-end="url(#ah)"/>
 <path d="M270,272 H343" class="ar" marker-end="url(#ah)"/>
 <path d="M270,352 H343" class="ar" marker-end="url(#ah)"/>

@@ -36,6 +36,90 @@ class LevelLabelTest(unittest.TestCase):
         self.assertEqual(c.parse_level_label(None)["rule"], "empty")
 
 
+class KitCorrectionsTest(unittest.TestCase):
+    """Values the kit of hub 0.1.0 misread."""
+
+    def test_separate_numbers_are_not_joined(self):
+        cases = {"21.20\n22.30": 21.2, "12\n34": 12, "12\t34": 12, "10 20": 10, "3 1/2": 3, "Zimmer 12 3": 12,
+                 "1 234": 1234, "1 234 567,5": 1234567.5, "- 3,5": -3.5, "\u22123,5": -3.5, "1234 567": 1234}
+        for raw, value in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(c.parse_number(raw), value)
+
+    def test_whole_numbers_with_groups_in_elevations(self):
+        cases = {"OKFF +3 200 mm": 3.2, "+1 200 mm": 1.2, "+1'200 mm": 1.2, "OKFF +3.200 mm": 3.2, "+3,200 mm": 3.2, "OKFF 1'234": 1234,
+                 "OKFF +1 234 m": 1234, "OKFF +3.200": 3.2, "+12.5 mm": 0.0125, "FFL +3 100": 3, "OKFF +3\n200 mm": 3}
+        for raw, value in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(c.parse_elevation(raw)["value_m"], value)
+
+    def test_a_negation_covers_the_whole_phrase(self):
+        for raw in ("not issued for construction", "nicht zur Ausführung", "nicht für Ausführung", "no longer approved", "nicht mehr freigegeben",
+                    "not formally approved", "isn't approved", "Final, not approved", "Approved - not published"):
+            with self.subTest(raw=raw):
+                self.assertNotEqual(c.match_phrase("status", raw)[0], "published")
+        self.assertEqual(c.match_phrase("status", "Shared, not yet published")[0], "shared")
+        self.assertEqual(c.match_phrase("status", "Plan T approved")[0], "published")
+
+    def test_storey_written_as_an_ordinal_after_a_building_word(self):
+        cases = {"Haus 2.OG": "02", "Haus 2. OG": "02", "Haus 2. OG 3": "03", "Treppenhaus 2 OG 1": "01", "Halle 3 UG 1": "B1"}
+        for raw, code in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(c.parse_level_label(raw)["code"], code)
+
+    def test_removable_drives_on_linux_are_local_paths(self):
+        self.assertTrue(c.has_local_path("see /run/media/username/stick/plan.pdf"))
+
+    def test_the_number_of_a_building_is_not_a_storey(self):
+        cases = {"Haus 2 OG 3": "03", "Bauteil 2 UG 1": "B1", "Haus 2 EG": "00", "Gebäude 4, 1. OG": "01", "Bauteil 2 UG": "B1",
+                 "Building 3 2nd floor": "02", "2. OG Haus 5": "02", "Haus 2, Dach": "RF", "OG 2": "02", "3. Obergeschoss": "03"}
+        for label, code in cases.items():
+            with self.subTest(label):
+                self.assertEqual(c.parse_level_label(label)["code"], code)
+        for label in ("Haus 2 OG", "OG Haus 2"):
+            with self.subTest(label):
+                self.assertTrue(c.parse_level_label(label)["ambiguous"])
+        self.assertEqual(c.parse_level_label("Haus 2")["rule"], "unrecognized")
+
+    def test_thousands_marks(self):
+        cases = {"1'234.50": 1234.5, "1\u2019234.50": 1234.5, "1\u202f234,5": 1234.5, "1\u2009234,5": 1234.5, "1\u00a0234,5": 1234.5,
+                 "12'345'678": 12345678.0, "21.20": 21.2}
+        for raw, value in cases.items():
+            with self.subTest(raw):
+                self.assertAlmostEqual(c.parse_number(raw), value)
+        self.assertEqual(c.parse_number("12'6\""), 12.0)  # feet and inches are no thousands
+
+    def test_elevations_above_a_thousand(self):
+        cases = {"+1.234,50 m \u00fc. NN": 1234.5, "OKFF +1'234.50": 1234.5, "EL 1 234,50": 1234.5, "+3.20": 3.2, "+3,200": 3.2, "FFL +12.345": 12.345}
+        for raw, value in cases.items():
+            with self.subTest(raw):
+                self.assertAlmostEqual(c.parse_elevation(raw)["value_m"], value)
+
+    def test_dates_with_a_time(self):
+        for raw in ("2026-11-18T10:00:00Z", "2026-11-18T23:30:00+01:00", "2026-11-18 10:00", "18.11.2026 10:00"):
+            with self.subTest(raw):
+                self.assertEqual(c.parse_date(raw), "2026-11-18")
+        self.assertIsNone(c.parse_date("2026-11-181"))
+
+    def test_a_negated_word_is_no_match(self):
+        for raw in ("Nicht freigegeben", "not approved", "not yet approved", "noch nicht genehmigt", "niet gepubliceerd"):
+            with self.subTest(raw):
+                self.assertEqual(c.match_phrase("status", raw), (None, None))
+        self.assertEqual(c.match_phrase("status", "Nicht freigegeben, in Bearbeitung")[0], "wip")
+        self.assertEqual(c.match_phrase("status", "Plan approved")[0], "published")
+        self.assertEqual(c.match_phrase("status", "Plan no 5 approved")[0], "published")
+
+    def test_more_private_text_is_found(self):
+        self.assertTrue(c.has_local_path("see /media/kim/plan.pdf"))
+        self.assertEqual(c.redact_local_paths("see /media/kim/plan.pdf"), "see plan.pdf")
+        self.assertFalse(c.has_local_path("https://example.org/media/plan.pdf"))
+        self.assertFalse(c.has_local_path("sheets/media/plan.pdf"))
+        for text in ("kim@b\u00fcro-beispiel.example", "j\u00f6rg@example.org", "kim@example.org"):
+            with self.subTest(text):
+                self.assertTrue(c.EMAIL_RE.search(text))
+        self.assertFalse(c.EMAIL_RE.search("3 @ 4.50 m"))
+
+
 class ElevationTest(unittest.TestCase):
     def test_cases(self):
         cases = {

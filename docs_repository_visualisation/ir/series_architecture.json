@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "haparchida AEC Data-Package Series — System Architecture",
-    "subtitle": "6 repositories · 183 source files · 1,460 functions · 41,837 LOC · haparchida.card/1 (1f48ec556406)",
+    "subtitle": "6 repositories · 205 source files · 1,843 functions · 47,743 LOC · haparchida.card/1 (c78d70ba213d)",
     "output": "docs_repository_visualisation/index.html#structure-series"
   },
   "boundaries": [
@@ -48,7 +48,7 @@
       "id": "cde",
       "type": "backend",
       "label": "haparchida-cde-json",
-      "sublabel": "28 .py · 179 fn · 5,735 LOC",
+      "sublabel": "28 .py · 201 fn · 6,205 LOC",
       "pos": [
         44,
         76
@@ -64,7 +64,7 @@
       "id": "ifc",
       "type": "backend",
       "label": "haparchida-ifc-json",
-      "sublabel": "22 .py · 199 fn · 7,912 LOC",
+      "sublabel": "22 .py · 211 fn · 8,168 LOC",
       "pos": [
         44,
         162
@@ -80,7 +80,7 @@
       "id": "vpdf",
       "type": "backend",
       "label": "haparchida-vectorpdf-json",
-      "sublabel": "33 .py · 164 fn · 5,787 LOC",
+      "sublabel": "33 .py · 185 fn · 6,027 LOC",
       "pos": [
         44,
         248
@@ -96,7 +96,7 @@
       "id": "pdfmd",
       "type": "external",
       "label": "haparchida-pdf-markdown",
-      "sublabel": "AGPL-3.0-only · 44 .py · 485 fn",
+      "sublabel": "AGPL-3.0-only · 44 .py · 493 fn",
       "pos": [
         44,
         334
@@ -112,7 +112,7 @@
       "id": "outlook",
       "type": "external",
       "label": "haparchida-outlook-markdown",
-      "sublabel": "MIT · 1 .bas · 43 fn · 915 LOC",
+      "sublabel": "MIT · 22 .py · 329 fn · 5,188 LOC",
       "pos": [
         44,
         416
@@ -121,14 +121,14 @@
         236,
         58
       ],
-      "source_path": "haparchida-outlook-markdown/src/OutlookToMarkdown.bas",
+      "source_path": "haparchida-outlook-markdown/macro/OutlookToMarkdown.bas",
       "explanation": "Optional Windows Outlook macro exporting project emails to clean local Markdown notes read by the hub."
     },
     {
       "id": "cardkit",
       "type": "database",
       "label": "haparchida.card/1 Kit",
-      "sublabel": "KIT.sha256 1f48ec556406 (4/4)",
+      "sublabel": "KIT.sha256 c78d70ba213d (4/4)",
       "pos": [
         368,
         196
@@ -144,7 +144,7 @@
       "id": "hub",
       "type": "frontend",
       "label": "aec_orchestrator (Hub)",
-      "sublabel": "55 .py · 390 fn · 10,685 LOC",
+      "sublabel": "56 .py · 424 fn · 11,237 LOC",
       "pos": [
         680,
         102
@@ -319,9 +319,9 @@
       "dot": "cyan",
       "title": "Zero-Import 6-Repo Series",
       "items": [
-        "6 standalone repos (183 files, 1,460 functions, 41,837 LOC)",
+        "6 standalone repos (205 files, 1,843 functions, 47,743 LOC)",
         "0 cross-repo Python imports verified by static AST boundary check",
-        "Byte-identical haparchida.card/1 kit pinned (1f48ec556406, 4/4)"
+        "Byte-identical haparchida.card/1 kit pinned (c78d70ba213d, 4/4)"
       ]
     },
     {

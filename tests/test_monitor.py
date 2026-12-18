@@ -284,7 +284,7 @@ class RunTest(unittest.TestCase):
             ws = Workspace.open(root)
             (root / "raw" / "model.ifc").write_text("ISO-10303-21;", encoding="utf-8")
             cases = [
-                ("outlook-markdown", ["raw/mail"], "manual Outlook macro"),
+                ("outlook-markdown", ["raw/mail"], "run it yourself"),
                 ("nope", ["raw"], "unknown converter"),
                 ("pdf-markdown", ["raw"], "not enabled"),
             ]

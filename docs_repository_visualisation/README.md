@@ -11,10 +11,10 @@ Download the `haparchida-aec-orchestrator` repository and open [`index.html`](in
 ## Contents
 
 - **Section 1 · Repository & Series Structure:** Interactive system map (`Series Architecture`, `Hub Internal Modules`, `Pipeline Data-Flow`, `Workflow Sequences W1–W3`), click-to-trace upstream/downstream reach, component inspector, and 6-repository measured inventory.
-- **Section 2 · Unified 6-Repository Static Analysis:** Real static Python `ast` + VBA procedure analysis across all 6 repositories (`24` modules, `183` source files, `1,460` functions/subs, `41,837` LOC, `441` internal imports, `8` cross-repo contract/handoff bridges, `0` cross-repo Python imports, `4/4` byte-identical `KIT.sha256` match on `1f48ec556406`):
+- **Section 2 · Unified 6-Repository Static Analysis:** Real static Python `ast` analysis across all 6 repositories (`27` modules, `205` source files, `1,843` functions, `47,743` LOC, `525` internal imports, `9` cross-repo contract/handoff bridges, `0` cross-repo Python imports, `4/4` byte-identical `KIT.sha256` match on `c78d70ba213d`):
   - **2D Dependency Star Map** — Single-ring radial view grouped by repository sectors (`L0`–`L6`) with unobstructed outward file spikes and curved interior linkages.
   - **3D Data-Flow Layers (`L0`–`L6`, WebGL)** — Stacked horizontal 3D strata from `L0` (`haparchida.card/1`) at the base up to `L6` (`outlook-markdown`) at the top.
-  - **Repository Scope Filter & Workbench** — Filter dynamically across all 6 repositories or any individual repo; inspect architecture checks, McCabe complexity histogram, file:line findings, and searchable 183-file table.
+  - **Repository Scope Filter & Workbench** — Filter dynamically across all 6 repositories or any individual repo; inspect architecture checks, McCabe complexity histogram, file:line findings, and searchable 205-file table.
 
 ## Files in This Folder
 

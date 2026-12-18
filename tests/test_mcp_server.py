@@ -130,13 +130,15 @@ class InspectorServerTest(unittest.TestCase):
             args = {"include_answered": True}
             qs = (await c.call_tool("list_open_questions", args)).structured_content["questions"]
             q = next(q for q in qs if q["kind"] == "vectorpdf_revision_mismatch")
-            r = await c.call_tool("record_decision", {"question_id": q["id"], "value": "B", "note": "checked"})
+            r = await c.call_tool("record_decision", {"question_id": q["id"], "value": "B", "note": "checked",
+                                                        "actor_role": "lead_appointed_party", "rationale_code": "site_check"})
             return q, r.structured_content
 
         with TempWorkspace() as root:
             (q, ok), asked = self.run_client(root, body)
             self.assertTrue(ok["recorded"], ok)
-            self.assertIn(q["id"], asked[0])
+            for shown in (q["id"], "checked", "lead_appointed_party", "site_check"):  # everything that will be written
+                self.assertIn(shown, asked[0])
             (_, declined), _ = self.run_client(root, body, answer="decline")
             self.assertFalse(declined["recorded"])
             (_, no_host), asked = self.run_client(root, body, ask=False, apps=False)
@@ -180,7 +182,7 @@ class InspectorServerTest(unittest.TestCase):
         self.assertTrue(out.is_error)
         self.assertEqual(traversal, "refused")
         self.assertFalse(outlook["started"])
-        self.assertIn("Outlook", outlook["message"])
+        self.assertIn("run it yourself", outlook["message"])
 
     def test_confirmed_run_returns_a_handle(self):
         async def body(c):

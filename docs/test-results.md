@@ -3,7 +3,9 @@
 This page records one test run of `haparchida-aec-orchestrator` on a project folder built from an openly licensed building dataset, with the outputs of all `haparchida-*` converters. It lists what was run, what came out, and what the run does not show. The data and the outputs are not part of this repository.
 
 - **Date:** 2026-12-15, with the release code of all converters (earlier runs on 2026-12-11 to 2026-12-13)
-- **Version:** `haparchida-aec-orchestrator` 0.1.0; converters `haparchida-cde-json` 0.2.0, `haparchida-ifc-json` 0.3.0, `haparchida-vectorpdf-json` 0.2.0 and `haparchida-pdf-markdown` 0.9.1
+- **Repeated:** 2026-12-16 with version 0.2.0 and `haparchida-outlook-markdown` 0.11.0. Every command ended with the expected exit code, and the first `sync` asked the same questions. The tables below are from the run with 0.1.0, except "Results: mail background".
+- **Repeated again:** 2026-12-16 with the release code of 0.2.0, the new contract kit (`c78d70ba213d`) and the converters cde-json 0.3.0, ifc-json 0.4.0, vectorpdf-json 0.3.0 and pdf-markdown 0.9.2. Every command ended with the expected exit code; entities, values, links and the 98 open questions of the first `sync` are the same as with the earlier versions. On 2026-12-16, 49 cards that earlier converter versions wrote for this and two other open buildings were checked with the new kit: all are valid. `sync` on this project gives the same entities, links and 98 open questions as with the old kit.
+- **Version (tables):** `haparchida-aec-orchestrator` 0.1.0; converters `haparchida-cde-json` 0.2.0, `haparchida-ifc-json` 0.3.0, `haparchida-vectorpdf-json` 0.2.0 and `haparchida-pdf-markdown` 0.9.1
 - **Environment:** macOS 27.2, Python 3.13.11; `mcp` 2.3.0 for the inspector MCP server; LM Studio with the model `openai/gpt-oss-20b` for the local AI step. Times are wall-clock times on one laptop.
 
 ## Dataset
@@ -98,6 +100,21 @@ Open questions after two decisions on the command line and one through the MCP s
 - **The checks do not judge the meaning.** They test that the answer is a listed candidate, that the quote is in the text and that the numbers are real. The model gave "King Bed" the discipline `interior` and "Queen Bed" `general`; both passed. This is why every proposal needs the user.
 - A repeat run took its answers from the cache, asked again only where no readable answer had come, and appended 0 events.
 - Another model, or the same model on another day, can answer differently.
+
+## Results: mail background (0.2.0)
+
+The mail background shows dated statements from haparchida-outlook-markdown 0.11.0 beside questions and decisions. All mails were invented.
+
+| Check | Result |
+| :--- | :--- |
+| the Duplex project with and without `raw/mail/mail_context.jsonl` | `registry.json`, `events.jsonl`, `_status.md`, `decision_graph.json` and all 102 questions (open and answered) byte-identical; one question showed the mails about its drawing |
+| the same project with version 0.1.0 and 0.2.0 | same registry and questions, apart from the version number |
+| a second, invented project: a question is answered, then a newer mail names another value | one hint beside the decision, no new question; the hint is gone after the question is answered again |
+| a mail that was there when the question was answered | no hint |
+| this tool in 0.1.0 and 0.2.0 with outlook-markdown 0.10.0 and 0.11.0 | all four combinations work; 0.1.0 ignores the file |
+| 30,000 statements in one file | read in 0.42 s |
+
+How many hints are useful on a real project is not known yet. A statement marked "AI reading" can be wrong.
 
 ## Results: MCP server
 

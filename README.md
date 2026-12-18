@@ -4,7 +4,7 @@ Connects the haparchida AEC converters, so that what each one found in a project
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25223991.svg)](https://doi.org/10.5281/zenodo.25223991)
 
-> **Status:** 0.1.0, the first public release (2026-12-15). An early version: it is tested with synthetic projects and open sample models, on macOS only, and not yet on real project data (see [what is and is not tested](docs/standards-and-testing.md)). Developed with AI assistance. Licensed under **Apache-2.0** (see [LICENSE](./LICENSE) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)).
+> **Status:** 0.2.0 (2026-12-18). An early version: it is tested with synthetic projects and open sample models, on macOS only, and not yet on real project data (see [what is and is not tested](docs/standards-and-testing.md)). Developed with AI assistance. Licensed under **Apache-2.0** (see [LICENSE](./LICENSE) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)).
 
 ---
 
@@ -17,6 +17,7 @@ Connects the haparchida AEC converters, so that what each one found in a project
 - **Turns disagreements into open questions.** When the register says "Published" and the drawing's title block says "Shared", or two IFC models declare different CRS/vertical datums, it does not choose. It shows both values with their sources, and you decide.
 - **Keeps a log of your decisions.** Every answer is appended to `_orchestrator/decisions.jsonl` (with optional `actor_role`, `rationale_code` and `evidence_refs`); the next `sync` applies it. Nothing is overwritten silently.
 - **Adapts to European ISO 19650 projects.** An optional `_orchestrator/project_profile.json` selects a national role-code pack (`generic`, `uk_na_2018`, `de_din_spec_91391`, `at_oenorm_a6241`, `ch_sia_2051`, `fr_xp_p07_150`, `nl_ils`), phase-gate template (`iso19650_gates` default), storey numbering convention, area standard, vertical datum and custom container-ID regex.
+- **Shows what the e-mails say, for information only.** When haparchida-outlook-markdown has read the project's mails, a question shows dated statements about the same drawing, and a decision shows when a newer mail says something else. Mails never open, answer or count as a question.
 - **Shows where the project stands:** each converter's status, the open questions, your decisions and charts, on the command line, as an offline HTML page, or inside an AI assistant through its MCP server.
 - **Lets any AI assistant drive the series** through a vendor-neutral agent kit (skills, agents, workflows, safety hooks, MCP configuration).
 
@@ -69,11 +70,11 @@ How the parts fit together, the agent kit, the inspector and the output files in
 
 | Converter | Converts | Version | License |
 |---|---|---|---|
-| [`haparchida-cde-json`](https://github.com/sw-83/haparchida-cde-json) | CDE registers, ISO 19650 folders, BCF, openCDE, ICDD | 0.2.0 ([DOI](https://doi.org/10.5281/zenodo.24955181)) | Apache-2.0 |
-| [`haparchida-ifc-json`](https://github.com/sw-83/haparchida-ifc-json) | IFC models, with optional vendor-neutral parameters | 0.3.0 ([DOI](https://doi.org/10.5281/zenodo.24953387)) | Apache-2.0 |
-| [`haparchida-vectorpdf-json`](https://github.com/sw-83/haparchida-vectorpdf-json) | Vector PDF drawings | 0.2.0 ([DOI](https://doi.org/10.5281/zenodo.24952017)) | Apache-2.0 |
-| [`haparchida-pdf-markdown`](https://github.com/sw-83/haparchida-pdf-markdown) | Non-CAD PDF reports, standards, specifications, tables (optional, run separately) | 0.9.1 | AGPL-3.0-only |
-| [`haparchida-outlook-markdown`](https://github.com/sw-83/haparchida-outlook-markdown) | E-mails from classic Outlook on Windows as Markdown notes (optional; a VBA macro the user runs) | 0.9.2 ([DOI](https://doi.org/10.5281/zenodo.24875145)) | MIT |
+| [`haparchida-cde-json`](https://github.com/sw-83/haparchida-cde-json) | CDE registers, ISO 19650 folders, BCF, openCDE, ICDD | 0.3.0 ([DOI](https://doi.org/10.5281/zenodo.24955181)) | Apache-2.0 |
+| [`haparchida-ifc-json`](https://github.com/sw-83/haparchida-ifc-json) | IFC models, with optional vendor-neutral parameters | 0.4.0 ([DOI](https://doi.org/10.5281/zenodo.24953387)) | Apache-2.0 |
+| [`haparchida-vectorpdf-json`](https://github.com/sw-83/haparchida-vectorpdf-json) | Vector PDF drawings | 0.3.0 ([DOI](https://doi.org/10.5281/zenodo.24952017)) | Apache-2.0 |
+| [`haparchida-pdf-markdown`](https://github.com/sw-83/haparchida-pdf-markdown) | Non-CAD PDF reports, standards, specifications, tables (optional, run separately) | 0.9.2 | AGPL-3.0-only |
+| [`haparchida-outlook-markdown`](https://github.com/sw-83/haparchida-outlook-markdown) | E-mails from exported Outlook archives as Markdown notes, and what they say about a drawing (optional; run by the user) | 0.11.0 ([DOI](https://doi.org/10.5281/zenodo.24875145)) | MIT |
 | `haparchida-dms_ecm-json` | Optional future external repository for DMS/ECM exports (excluded from this release) | optional future external | — |
 
 <!-- series-map:start -->
@@ -84,7 +85,7 @@ flowchart LR
     PDFMD["haparchida-pdf-markdown<br/>reports and standards"]
     VPDF["haparchida-vectorpdf-json<br/>vector drawings"]
     IFC["haparchida-ifc-json<br/>IFC models"]
-    OUTLOOK["haparchida-outlook-markdown<br/>e-mails (Outlook macro)"]
+    OUTLOOK["haparchida-outlook-markdown<br/>e-mails (Outlook archives)"]
     CDE["haparchida-cde-json<br/>CDE registers"]
     DMS["haparchida-dms_ecm-json<br/>optional future external repo"]
     CARDS["native cards<br/>haparchida.card/1"]
@@ -114,7 +115,7 @@ How `haparchida-aec-orchestrator` relates to the others:
 | [`haparchida-ifc-json`](https://github.com/sw-83/haparchida-ifc-json) | ifc-json writes its own `haparchida.card/1` file card (model, georef, facilities, storeys, spaces, bSDD URIs) and reads `_orchestrator/registry.json` back with `--context` | implemented |
 | [`haparchida-vectorpdf-json`](https://github.com/sw-83/haparchida-vectorpdf-json) | vectorpdf-json writes its own `haparchida.card/1` file card (title block, rooms, elevations, area basis) and reads `_orchestrator/registry.json` back with `--context` | implemented |
 | [`haparchida-pdf-markdown`](https://github.com/sw-83/haparchida-pdf-markdown) | the orchestrator's adapter reads the document records; its agent kit can call pdf-markdown as a separate program (no code copied) | implemented |
-| [`haparchida-outlook-markdown`](https://github.com/sw-83/haparchida-outlook-markdown) | the orchestrator's adapter reads the container IDs named in the exported e-mail notes | implemented |
+| [`haparchida-outlook-markdown`](https://github.com/sw-83/haparchida-outlook-markdown) | the orchestrator's adapter reads the container IDs named in the exported e-mail notes; `questions` and `monitor` show its mail background beside a question or decision | implemented |
 | `haparchida-dms_ecm-json` | optional future external repository for DMS/ECM exports (excluded from this series release) | optional future external |
 <!-- series-map:end -->
 
@@ -285,6 +286,12 @@ The referenced standards and the test data are listed in [THIRD_PARTY_NOTICES.md
 | Feedback | cde-json, ifc-json and vectorpdf-json write their own cards and read the registry back with `--context` |
 | Local AI | Opt-in, loopback only, three kinds of proposals, each waiting for your approval |
 | Benchmark | `GLD01_EU`, a synthetic project with 10 planted errors |
+
+**Released in 0.2.0**
+
+| Part | Content |
+|---|---|
+| Mail background | Dated statements from e-mails beside open questions and current decisions, for information only ([details](docs/reference.md#mail-background)) |
 
 **Next**
 

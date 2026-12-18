@@ -137,15 +137,22 @@ class NeutralHooksTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             proj = Path(tmp)
             (proj / "_orchestrator").mkdir()
+            # an answered question stays written in _status.md; the hooks read the questions, not the text
             (proj / "_orchestrator" / "_status.md").write_text("Conflict Q-a1b2c3d4 pending.\n", encoding="utf-8")
+            cde = {"schema": "cde.project/1", "project_id": "PRJ01", "containers": [], "discrepancies": [
+                {"discrepancy_id": "d1", "container_id": "PRJ01-X", "field_name": "sha256", "cde_value": "a", "other_value": "b"}]}
+            (proj / "cde_out").mkdir()
+            (proj / "cde_out" / "prj01.cde.json").write_text(json.dumps(cde), encoding="utf-8")
 
             start_res = session_briefing.evaluate_session_start(proj)
             self.assertEqual(start_res["decision"], "allow")
-            self.assertEqual(start_res["workspace"]["open_questions"], ["Q-a1b2c3d4"])
+            open_ids = start_res["workspace"]["open_questions"]
+            self.assertEqual(len(open_ids), 1)
+            self.assertNotIn("Q-a1b2c3d4", open_ids)
 
             stop_res = workspace_consistency_check.evaluate_session_stop(proj)
             self.assertEqual(stop_res["decision"], "allow")
-            self.assertEqual(stop_res["open_questions"], ["Q-a1b2c3d4"])
+            self.assertEqual(stop_res["open_questions"], open_ids)
             self.assertEqual(len(stop_res["warnings"]), 1)
 
 

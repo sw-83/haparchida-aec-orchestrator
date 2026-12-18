@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = json.loads((REPO_ROOT / "tests" / "data" / "series_cli.json").read_text(encoding="utf-8"))
 TOOLS = {
     "python3 -m pdf_markdown": "pdf-markdown",
+    "python3 -m outlook_markdown": "outlook-markdown",
     "cde-json": "cde-json",
     "ifc-json": "ifc-json",
     "vectorpdf-json": "vectorpdf-json",
@@ -99,14 +100,14 @@ def hub_problems(args: str) -> list[str]:
 
 class SeriesCliDriftTest(unittest.TestCase):
     def test_snapshot_covers_the_published_converters(self) -> None:
-        for tool in ("cde-json", "ifc-json", "vectorpdf-json", "pdf-markdown"):
+        for tool in ("cde-json", "ifc-json", "vectorpdf-json", "pdf-markdown", "outlook-markdown"):
             self.assertIn(tool, SNAPSHOT)
         self.assertIn("convert", SNAPSHOT["pdf-markdown"]["subcommands"])
         self.assertIn("--params", SNAPSHOT["ifc-json"]["flags"])
 
     def test_kit_finds_commands_to_check(self) -> None:
         tools = {tool for _, tool, _ in documented_commands()}
-        self.assertTrue({"cde-json", "ifc-json", "vectorpdf-json", "pdf-markdown", "hub"} <= tools, tools)
+        self.assertTrue({"cde-json", "ifc-json", "vectorpdf-json", "pdf-markdown", "outlook-markdown", "hub"} <= tools, tools)
 
     def test_every_documented_command_exists(self) -> None:
         problems = []
